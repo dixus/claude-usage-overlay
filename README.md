@@ -1,0 +1,95 @@
+# Claude Usage Overlay
+
+Kleines Windows-Overlay, das den Verbrauch des Claude-Abos dauerhaft anzeigt: das 5-Stunden-Fenster und das 7-Tage-Fenster, jeweils mit Prozent und Zeit bis zum Reset. Die Werte kommen aus der Statusline von Claude Code; wer mit mehreren Konten arbeitet, schaltet die Anzeige zwischen ihnen um.
+
+## Voraussetzungen
+
+- Windows 10/11 (x64).
+- Claude Code ab 2.1.80 (liefert `rate_limits` in der Statusline) mit Git for Windows, das Claude Code ohnehin braucht.
+- Kein .NET nötig: die Exe ist self-contained.
+
+## Installation
+
+1. Exe bauen: `.\scripts\publish.ps1` erzeugt `artifacts\claude-usage-overlay.exe` (rund 165 MB, eine Datei).
+2. Exe an einen festen Ort legen, zum Beispiel `%LOCALAPPDATA%\Programs\ClaudeUsageOverlay\`. Der Pfad landet in der Claude-Code-Konfiguration; nach einem Umzug der Exe die Statusline neu eintragen.
+3. Statusline eintragen:
+
+   ```powershell
+   claude-usage-overlay.exe --install-statusline
+   ```
+
+   Das trägt das Kommando in `%USERPROFILE%\.claude\settings.json` ein und sichert die Datei vorher nach `%LOCALAPPDATA%\ClaudeUsageOverlay\settings.backup.json`. Eine bereits vorhandene Statusline läuft über `--wrap` unverändert weiter.
+4. Overlay starten: `claude-usage-overlay.exe` ohne Argument. Im Tray-Menü „Autostart mit Windows“ einschalten.
+5. Eine neue Claude-Code-Session starten. Nach der ersten Antwort erscheinen die Werte; die erste Payload jeder Session enthält noch keine.
+
+Beim allerersten Start einer frisch gebauten Exe kann der Virenscanner einige Sekunden brauchen.
+
+## Bedienung
+
+- Fenster: ziehen zum Verschieben, Rechtsklick für das Menü, Doppelklick für das nächste Konto.
+- Hotkey `Strg+Alt+U`: Overlay ein- und ausblenden (in `config.json` änderbar).
+- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Fallback, Token-Zähler (noch ohne Funktion), Einstellungen öffnen, Beenden.
+- Balkenfarbe: neutral unter 70 %, gelb ab 70 %, rot ab 90 %. Daten älter als 10 Minuten werden abgedimmt und mit „vor 14 min“ markiert. Ohne Daten steht „Warte auf Claude Code“; ist der Reset-Zeitpunkt überschritten, „zurückgesetzt?“.
+
+## Konten
+
+Wer mit mehreren Claude-Organisationen arbeitet, zum Beispiel dem Team-Plan der Firma und einem privaten Ultra-Abo, und die Anmeldung in Claude Code wechselt: Das Overlay merkt sich je Konto den letzten Stand. Im Menü „Konto“ stehen „Aktive Session“ (folgt der laufenden Session), jedes bekannte Konto und „Alle anzeigen“ (untereinander). Die Namen stammen aus dem Plan („Ultra“, „Team“) und lassen sich in `config.json` unter `account_labels` überschreiben.
+
+Das Konto wird aus Claude Codes Zustandsdatei `.claude.json` gelesen (nur das Objekt `oauthAccount`). Die Anmeldung selbst wechselt das Overlay nicht.
+
+## Konfiguration
+
+`%LOCALAPPDATA%\ClaudeUsageOverlay\config.json`, über Tray → „Einstellungen öffnen“ erreichbar. Änderungen wirken sofort, fehlende Werte behalten ihre Standards:
+
+```json
+{
+  "warning_threshold": 70,
+  "critical_threshold": 90,
+  "opacity": 0.9,
+  "click_through": false,
+  "hotkey": "Ctrl+Alt+U",
+  "visible": true,
+  "stale_after_minutes": 10,
+  "fallback_enabled": false,
+  "token_counter_enabled": false,
+  "account_view": "active",
+  "account_labels": { "<organizationUuid>": "Firma" },
+  "position": null
+}
+```
+
+`hotkey`: Strg/Ctrl, Alt, Shift/Umschalt oder Win plus Buchstabe, Ziffer oder F1 bis F24. `account_view`: `active`, `all` oder eine Konto-Id (der Teil zwischen `usage.` und `.json` der Kontodatei).
+
+## Fallback: Usage-Endpoint (inoffiziell)
+
+Standardmäßig aus. Eingeschaltet fragt das Overlay `https://api.anthropic.com/api/oauth/usage` mit dem Token von Claude Code ab, wenn die Statusline länger als 5 Minuten nichts geliefert hat, etwa zwischen Sessions. Das Token wird unmittelbar vor dem Aufruf aus `.credentials.json` gelesen, nie gespeichert und nie erneuert. Höchstens ein Aufruf alle 5 Minuten; bei 429 oder 5xx wartet das Overlay bis zu 30 Minuten, bei einer unverständlichen Antwort schaltet es den Fallback bis zum Neustart ab. Der Endpoint ist von Anthropic nicht dokumentiert, die Nutzung des Tokens außerhalb von Claude Code nicht ausdrücklich freigegeben.
+
+## Dateien
+
+`%LOCALAPPDATA%\ClaudeUsageOverlay\`:
+
+| Datei | Inhalt |
+|---|---|
+| `usage.json` | Stand der aktiven Session |
+| `usage.<organizationUuid>.json` | Letzter Stand je Konto |
+| `config.json` | Einstellungen |
+| `overlay.log` | Nur Zeitstempel, Quelle und Status, nie Payloads oder Token |
+| `settings.backup.json`, `statusline-install.json` | Für `--uninstall-statusline` |
+
+Die Umgebungsvariable `CLAUDE_USAGE_OVERLAY_DIR` verlegt dieses Verzeichnis; `CLAUDE_CONFIG_DIR` wird wie von Claude Code beachtet.
+
+## Deinstallation
+
+1. `claude-usage-overlay.exe --uninstall-statusline` stellt `settings.json` wieder her: bytegleich, wenn sie seit der Einrichtung unverändert ist, sonst nur den `statusLine`-Eintrag.
+2. Overlay beenden (Tray → Beenden) und Autostart abschalten; der Eintrag heißt `ClaudeUsageOverlay` unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+3. Exe und `%LOCALAPPDATA%\ClaudeUsageOverlay` löschen.
+
+## Entwicklung
+
+```powershell
+dotnet build ClaudeUsageOverlay.sln
+dotnet test ClaudeUsageOverlay.sln
+.\scripts\publish.ps1
+```
+
+Spezifikation in `docs/spec.md`, geprüfte Befunde zu Claude Code und zum Usage-Endpoint in `docs/findings.md`.
