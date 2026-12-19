@@ -67,7 +67,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         window.Moved += SavePosition;
         window.MenuRequested += () => tray.ShowMenuAtCursor();
         tray = new TrayIcon(this);
-        fallback = new FallbackPoller(cache, paths.ClaudeCredentialsFile, log, TimeProvider.System, FallbackPoller.DefaultHandler());
+        fallback = new FallbackPoller(cache, paths, log, TimeProvider.System, FallbackPoller.DefaultHandler());
 
         var handle = new WindowInteropHelper(window).EnsureHandle();
         HwndSource.FromHwnd(handle)!.AddHook(WindowProc);

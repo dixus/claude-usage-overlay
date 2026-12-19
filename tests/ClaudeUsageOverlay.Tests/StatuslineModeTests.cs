@@ -17,10 +17,11 @@ public class StatuslineModeTests
         }
     }
 
-    private static (int ExitCode, string Output) Run(CacheStore cache, string payload, string? wrap = null, IShellRunner? shell = null)
+    private static (int ExitCode, string Output) Run(TempDirectories directories, string payload, string? wrap = null, IShellRunner? shell = null)
     {
         var output = new StringWriter();
-        var mode = new StatuslineMode(cache, shell ?? new RecordingShell((_, _) => throw new InvalidOperationException()), new FixedClock(Now));
+        var cache = new CacheStore(directories.Paths.CacheFile);
+        var mode = new StatuslineMode(cache, shell ?? new RecordingShell((_, _) => throw new InvalidOperationException()), new FixedClock(Now), directories.Paths.ClaudeStateFile);
         var exitCode = mode.Run(new StringReader(payload), output, wrap);
         return (exitCode, output.ToString());
     }
@@ -31,11 +32,41 @@ public class StatuslineModeTests
         using var directories = new TempDirectories();
         var cache = new CacheStore(directories.Paths.CacheFile);
 
-        var (exitCode, output) = Run(cache, Fixtures.Read("statusline-with-rate-limits.json"));
+        var (exitCode, output) = Run(directories, Fixtures.Read("statusline-with-rate-limits.json"));
 
         Assert.Equal(0, exitCode);
         Assert.Equal(42, cache.TryRead()!.FiveHour!.UsedPct);
         Assert.Equal("5h 42% (4h 00m) · 7d 15% (9h 20m)", output);
+        // No .claude.json here: the snapshot has no account and there is no per-account copy.
+        Assert.Null(cache.TryRead()!.Account);
+        Assert.Equal(["usage.json"], Directory.GetFiles(directories.Paths.DataDirectory).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void SignedInOrganisation_IsStoredWithTheSnapshotAndPerAccount()
+    {
+        using var directories = new TempDirectories();
+        ClaudeState.Write(directories.Paths, plan: "Ultra");
+        var cache = new CacheStore(directories.Paths.CacheFile);
+
+        Run(directories, Fixtures.Read("statusline-with-rate-limits.json"));
+
+        Assert.Equal(new AccountInfo(ClaudeState.OrganizationId, "Ultra", "Test Org"), cache.TryRead()!.Account);
+        Assert.Equal(cache.TryRead(), Assert.Single(cache.ReadAccounts()));
+        Assert.True(File.Exists(cache.AccountFile(ClaudeState.OrganizationId)));
+    }
+
+    [Fact]
+    public void HalfWrittenStateFile_StillYieldsALineAndAnUntaggedSnapshot()
+    {
+        using var directories = new TempDirectories();
+        File.WriteAllText(directories.Paths.ClaudeStateFile, "{\"oauthAccount\": {\"organizationUuid\": \"11");
+
+        var (exitCode, output) = Run(directories, Fixtures.Read("statusline-with-rate-limits.json"));
+
+        Assert.Equal(0, exitCode);
+        Assert.StartsWith("5h 42%", output);
+        Assert.Null(new CacheStore(directories.Paths.CacheFile).TryRead()!.Account);
     }
 
     [Fact]
@@ -43,10 +74,10 @@ public class StatuslineModeTests
     {
         using var directories = new TempDirectories();
         var cache = new CacheStore(directories.Paths.CacheFile);
-        Run(cache, Fixtures.Read("statusline-with-rate-limits.json"));
+        Run(directories, Fixtures.Read("statusline-with-rate-limits.json"));
         var before = File.ReadAllBytes(cache.Path);
 
-        var (exitCode, output) = Run(cache, Fixtures.Read("statusline-without-rate-limits.json"));
+        var (exitCode, output) = Run(directories, Fixtures.Read("statusline-without-rate-limits.json"));
 
         Assert.Equal(0, exitCode);
         Assert.Equal(before, File.ReadAllBytes(cache.Path));
@@ -59,7 +90,7 @@ public class StatuslineModeTests
         using var directories = new TempDirectories();
         var cache = new CacheStore(directories.Paths.CacheFile);
 
-        var (exitCode, output) = Run(cache, Fixtures.Read("statusline-without-rate-limits.json"));
+        var (exitCode, output) = Run(directories, Fixtures.Read("statusline-without-rate-limits.json"));
 
         Assert.Equal(0, exitCode);
         Assert.Equal("Claude-Usage: warte auf Daten", output);
@@ -73,7 +104,7 @@ public class StatuslineModeTests
     {
         using var directories = new TempDirectories();
 
-        var (exitCode, output) = Run(new CacheStore(directories.Paths.CacheFile), payload);
+        var (exitCode, output) = Run(directories, payload);
 
         Assert.Equal(0, exitCode);
         Assert.NotEmpty(output);
@@ -86,7 +117,7 @@ public class StatuslineModeTests
         // A directory where the cache file should be makes every write fail.
         Directory.CreateDirectory(directories.Paths.CacheFile);
 
-        var (exitCode, output) = Run(new CacheStore(directories.Paths.CacheFile), Fixtures.Read("statusline-with-rate-limits.json"));
+        var (exitCode, output) = Run(directories, Fixtures.Read("statusline-with-rate-limits.json"));
 
         Assert.Equal(0, exitCode);
         Assert.NotEmpty(output);
@@ -100,7 +131,7 @@ public class StatuslineModeTests
         var payload = Fixtures.Read("statusline-with-rate-limits.json");
         var shell = new RecordingShell((_, _) => "\u001b[32mmy line\u001b[0m\nsecond line\n");
 
-        var (exitCode, output) = Run(cache, payload, "~/.claude/statusline.sh", shell);
+        var (exitCode, output) = Run(directories, payload, "~/.claude/statusline.sh", shell);
 
         Assert.Equal(0, exitCode);
         Assert.Equal("\u001b[32mmy line\u001b[0m\nsecond line\n", output);
@@ -114,7 +145,7 @@ public class StatuslineModeTests
         using var directories = new TempDirectories();
         var shell = new RecordingShell((_, _) => throw new TimeoutException());
 
-        var (exitCode, output) = Run(new CacheStore(directories.Paths.CacheFile), "{}", "slow-command", shell);
+        var (exitCode, output) = Run(directories, "{}", "slow-command", shell);
 
         Assert.Equal(0, exitCode);
         Assert.Equal(StatuslineMode.FallbackLine, output);

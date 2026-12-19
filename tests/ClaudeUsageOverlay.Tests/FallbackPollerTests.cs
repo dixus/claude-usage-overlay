@@ -33,7 +33,8 @@ public class FallbackPollerTests
                 File.WriteAllText(Directories.Paths.ClaudeCredentialsFile, Credentials(expiresAt ?? Now.AddDays(7)));
             }
 
-            Poller = new FallbackPoller(Cache, Directories.Paths.ClaudeCredentialsFile, new ActivityLog(Directories.Paths.LogFile, Clock), Clock, Handler);
+            ClaudeState.Write(Directories.Paths, plan: "Ultra");
+            Poller = new FallbackPoller(Cache, Directories.Paths, new ActivityLog(Directories.Paths.LogFile, Clock), Clock, Handler);
         }
 
         public TempDirectories Directories { get; } = new();
@@ -80,6 +81,8 @@ public class FallbackPollerTests
         Assert.Equal("oauth", snapshot!.Source);
         Assert.Equal(Now, snapshot.FetchedAt);
         Assert.Equal(99.6, snapshot.SevenDay!.UsedPct);
+        Assert.Equal(ClaudeState.OrganizationId, snapshot.Account!.Id);
+        Assert.Equal(snapshot, Assert.Single(harness.Cache.ReadAccounts()));
         Assert.Contains(" oauth 200\n", harness.Log);
     }
 

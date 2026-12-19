@@ -10,7 +10,7 @@ namespace ClaudeUsageOverlay.Core;
 /// disables itself when the answer no longer parses or the endpoint answers unexpectedly, and the
 /// token is never refreshed. The log receives nothing but status codes and fixed event names.
 /// </summary>
-public sealed class FallbackPoller(CacheStore cache, string credentialsFile, ActivityLog log, TimeProvider clock, HttpMessageHandler handler) : IDisposable
+public sealed class FallbackPoller(CacheStore cache, AppPaths paths, ActivityLog log, TimeProvider clock, HttpMessageHandler handler) : IDisposable
 {
     public const string EndpointUrl = "https://api.anthropic.com/api/oauth/usage";
     public static readonly TimeSpan MinimumInterval = TimeSpan.FromMinutes(5);
@@ -82,7 +82,7 @@ public sealed class FallbackPoller(CacheStore cache, string credentialsFile, Act
 
     private async Task FetchAsync(DateTimeOffset now)
     {
-        var token = OAuthCredentials.TryRead(credentialsFile);
+        var token = OAuthCredentials.TryRead(paths.ClaudeCredentialsFile);
         if (token is null)
         {
             Schedule(now, MinimumInterval);
@@ -116,7 +116,7 @@ public sealed class FallbackPoller(CacheStore cache, string credentialsFile, Act
                     return;
                 }
 
-                cache.Write(snapshot);
+                cache.Write(snapshot with { Account = AccountIdentity.TryRead(paths.ClaudeStateFile) });
                 lock (gate)
                 {
                     failures = 0;

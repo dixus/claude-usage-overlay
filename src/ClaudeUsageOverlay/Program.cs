@@ -63,7 +63,7 @@ internal static partial class Program
             using var input = new StreamReader(Console.OpenStandardInput(), utf8);
             using var output = new StreamWriter(Console.OpenStandardOutput(), utf8);
             var paths = AppPaths.FromEnvironment();
-            var mode = new StatuslineMode(new CacheStore(paths.CacheFile), new ShellRunner(TimeSpan.FromSeconds(10)), TimeProvider.System);
+            var mode = new StatuslineMode(new CacheStore(paths.CacheFile), new ShellRunner(TimeSpan.FromSeconds(10)), TimeProvider.System, paths.ClaudeStateFile);
             return mode.Run(input, output, wrapCommand);
         }
         catch (Exception)

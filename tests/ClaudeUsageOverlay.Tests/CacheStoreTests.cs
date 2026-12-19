@@ -60,6 +60,48 @@ public class CacheStoreTests
     }
 
     [Fact]
+    public void SnapshotWithAccount_IsAlsoKeptPerAccount()
+    {
+        using var directories = new TempDirectories();
+        var cache = new CacheStore(directories.Paths.CacheFile);
+        var snapshot = new UsageSnapshot(1, "statusline", Now, new UsageWindow(42, Now.AddHours(2)), null, new AccountInfo("org-1", "Ultra", "Privat"));
+
+        cache.Write(snapshot);
+
+        Assert.Equal(["usage.json", "usage.org-1.json"], Directory.GetFiles(directories.Paths.DataDirectory).Select(Path.GetFileName).Order());
+        Assert.Equal(snapshot, cache.TryRead());
+        Assert.Equal([snapshot], cache.ReadAccounts());
+    }
+
+    [Fact]
+    public void ReadAccounts_SkipsBrokenMismatchedAndUntaggedFiles()
+    {
+        using var directories = new TempDirectories();
+        var cache = new CacheStore(directories.Paths.CacheFile);
+        var team = new UsageSnapshot(1, "statusline", Now, null, new UsageWindow(14, Now.AddDays(1)), new AccountInfo("org-team", "Team", null));
+        cache.Write(team);
+        cache.Write(new UsageSnapshot(1, "oauth", Now, new UsageWindow(1, null), null));
+        File.WriteAllText(cache.AccountFile("broken"), "{");
+        File.WriteAllText(cache.AccountFile("mismatch"), File.ReadAllText(cache.AccountFile("org-team")));
+
+        Assert.Equal([team], cache.ReadAccounts());
+        Assert.Null(cache.TryRead()!.Account);
+    }
+
+    [Fact]
+    public void FileWithoutAccountField_ReadsWithNullAccount()
+    {
+        using var directories = new TempDirectories();
+        File.WriteAllText(directories.Paths.CacheFile,
+            "{\"schema\": 1, \"source\": \"statusline\", \"fetched_at\": \"2026-12-19T08:40:00Z\", \"five_hour\": {\"used_pct\": 42, \"resets_at\": null}, \"seven_day\": null}");
+
+        var snapshot = new CacheStore(directories.Paths.CacheFile).TryRead();
+
+        Assert.Equal(42, snapshot!.FiveHour!.UsedPct);
+        Assert.Null(snapshot.Account);
+    }
+
+    [Fact]
     public void Write_LeavesNoTemporaryFilesBehind()
     {
         using var directories = new TempDirectories();

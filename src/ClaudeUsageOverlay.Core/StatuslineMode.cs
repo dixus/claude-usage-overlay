@@ -4,7 +4,7 @@ namespace ClaudeUsageOverlay.Core;
 /// <c>--statusline [--wrap "&lt;command&gt;"]</c>: called by Claude Code with JSON on stdin.
 /// Updates the cache and prints one status line. Never fails: any error still yields a line and exit code 0.
 /// </summary>
-public sealed class StatuslineMode(CacheStore cache, IShellRunner shell, TimeProvider clock)
+public sealed class StatuslineMode(CacheStore cache, IShellRunner shell, TimeProvider clock, string claudeStateFile)
 {
     public const string FallbackLine = "Claude-Usage";
 
@@ -18,6 +18,8 @@ public sealed class StatuslineMode(CacheStore cache, IShellRunner shell, TimePro
             snapshot = StatuslineParser.TryParse(payload, clock.GetUtcNow());
             if (snapshot is not null)
             {
+                // Which organisation the session is signed in to; unknown only means no per-account copy.
+                snapshot = snapshot with { Account = AccountIdentity.TryRead(claudeStateFile) };
                 cache.Write(snapshot);
             }
         }
