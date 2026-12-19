@@ -12,6 +12,7 @@ Im Umfang:
 - Zwei Balken (Session 5 h, Woche 7 d) mit Prozent und Restzeit bis zum Reset
 - Tray-Icon für Einstellungen, Ein-/Ausblenden und Beenden
 - Optional zuschaltbar: Token-Zähler für 7 Tage und Monat aus den lokalen Logs
+- Optional zuschaltbar: Zeilen-Zähler (hinzugefügte und entfernte Codezeilen) aus denselben Logs
 - Optional zuschaltbar: laufende Sitzungen und Subagents mit Diagramm der letzten 3 Stunden
 
 Nicht im Umfang:
@@ -31,7 +32,7 @@ Ursprünglich war die Statusline die Hauptquelle und der Endpoint ein abschaltba
 | --- | --- | --- | --- |
 | Statusline-JSON, Feld `rate_limits` | `five_hour` und `seven_day`, je `used_percentage` und `resets_at` (Epoch-Sekunden) | Offiziell, laut Changelog seit Claude Code 2.1.80 | Primärquelle |
 | `GET https://api.anthropic.com/api/oauth/usage` | `five_hour`, `seven_day` (teils auch `seven_day_opus`, `seven_day_sonnet`, `extra_usage`), je `utilization` (0–100) und `resets_at` (ISO-String, `null` bei inaktivem Fenster) | Inoffiziell, undokumentiert | Fallback, standardmäßig aus |
-| JSONL-Logs unter `~/.claude/projects/` | Input-, Output- und Cache-Tokens je Nachricht | Lokale Dateien, Format nicht garantiert | Nur Token-Zähler (Phase 4) |
+| JSONL-Logs unter `~/.claude/projects/` | Input-, Output- und Cache-Tokens je Nachricht; Patches ausgeführter Dateiänderungen | Lokale Dateien, Format nicht garantiert | Nur Token- und Zeilen-Zähler (Phase 4) |
 
 Der Fallback-Aufruf braucht zwei Header: `Authorization: Bearer <OAuth-Token>` und `anthropic-beta: oauth-2025-04-20`. Das Token legt Claude Code beim Login lokal ab, unter Windows in `%USERPROFILE%\.claude\.credentials.json`, Feld `claudeAiOauth.accessToken`, Ablauf in `claudeAiOauth.expiresAt` (Epoch-Millisekunden); siehe `docs/findings.md`.
 
@@ -112,6 +113,15 @@ Optional (`token_counter_enabled`, Standard aus). Eine dritte Zeile zeigt `Token
 - **Ablage:** `tokens-state.json` hält Tagessummen je Modell und Lesepositionen in einer Datei, damit beide nach einem Abbruch zusammenpassen. Die Summen bleiben, wenn Claude Code die Logs löscht. Eine defekte Datei wird als `.bad` beiseitegelegt.
 - **Konten:** Die Logs nennen kein Konto; der Zähler summiert über alle.
 
+## Zeilen-Zähler
+
+Optional (`line_counter_enabled`, Standard aus; ergänzt am 19.12.2026). Eine Zeile zeigt `Zeilen 7 T: +5.793 / −2.531 · Dez: +9.102 / −3.400`, der Tooltip heute, 7 Tage, laufenden und vorigen Monat mit hinzugefügten und entfernten Zeilen und der Zahl der Änderungen.
+
+- **Quelle:** dieselben Logs und derselbe Lesedurchgang wie beim Token-Zähler. Eine ausgeführte Änderung über Edit oder Write hinterlässt eine `user`-Zeile mit `toolUseResult.structuredPatch`; gezählt werden die Patch-Zeilen mit `+` und `-`. Eine neue Datei (`type: create`) hat einen leeren Patch, gezählt werden die Zeilen von `content`. Abgelehnte oder fehlgeschlagene Änderungen tragen statt des Objekts einen Fehlertext und zählen nicht (Befund in `docs/findings.md`, Abschnitt 11).
+- **Nicht erfasst:** Änderungen per Shell-Befehl. Das entspricht der Zeilenstatistik von Claude Code selbst.
+- **Nachlesen:** Fehlt in `tokens-state.json` der Zeilenstand (Datei einer älteren Version), liest der Zähler die für Tokens bereits gelesenen Bereiche einmal nach und merkt sich den Tag als `lines_first_scan`; der Hinweis auf unvollständige Vormonate richtet sich danach.
+- **Datenschutz:** Von jeder Patch-Zeile wird nur das erste Zeichen ausgewertet; Inhalte werden nicht gespeichert (Test `Message_and_file_contents_are_not_stored`).
+
 ## Aktivität
 
 Optional (`activity_enabled`, Standard aus; ergänzt am 19.12.2026). Eine Zeile nennt die arbeitenden Sitzungen und laufenden Subagents und ist zugleich die Legende des gestapelten Balkendiagramms darunter.
@@ -151,7 +161,7 @@ Die Umsetzung läuft in fünf Phasen; nach Phase 2 ist das Tool benutzbar. Jede 
 2. **Phase 1, Statusline-Modus:** `--statusline`, `--wrap`, Cache-Datei, `--install-statusline` und `--uninstall-statusline`. Unit-Tests mit aufgezeichneten Statusline-Payloads, auch einer ohne `rate_limits`.
 3. **Phase 2, Overlay:** Fenster, Balken, Countdown, Veraltet-Anzeige, Tray, Hotkey, gespeicherte Position, Autostart.
 4. **Phase 3, Fallback:** OAuth-Poller nach den Sicherheitsregeln, im Tray schaltbar, Tests gegen einen lokalen Mock-Server.
-5. **Phase 4, Token-Zähler (optional):** umgesetzt am 19.12.2026 wie im Abschnitt „Token-Zähler“ beschrieben; Dateien nur lesen, Inhalte von Nachrichten nicht auswerten.
+5. **Phase 4, Token-Zähler (optional):** umgesetzt am 19.12.2026 wie im Abschnitt „Token-Zähler“ beschrieben; Dateien nur lesen, Inhalte von Nachrichten nicht auswerten. Am selben Tag um den Zeilen-Zähler ergänzt (Abschnitt „Zeilen-Zähler“).
 
 Ergänzung vom 19.12.2026, nach Phase 3 umgesetzt: der Konto-Umschalter aus dem Abschnitt „Konten“.
 

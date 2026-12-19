@@ -91,6 +91,16 @@ Geprüft am 19.12.2026 mit Claude Code 2.1.352 (VS-Code-Erweiterung, zehn offene
 - `agent-<id>.meta.json` neben dem Log eines Subagents bekommt beim Ende `finished: true`. Von 1.058 Dateien fehlte es bei 52, alle mindestens acht Tage alt, also abgebrochene Läufe. Gegenprobe: Ein gestarteter Test-Subagent wurde sofort in der richtigen Sitzung gezählt.
 - Eine Abfrage kostet rund 20 ms CPU, alle 5 Sekunden also etwa 0,4 % eines Kerns.
 
+## 11. Dateiänderungen in den lokalen Logs
+
+Geprüft am 19.12.2026 an den letzten 60 Transkripten dieses Rechners (Claude Code 2.1.353).
+
+- Eine ausgeführte Änderung über Edit oder Write steht als `user`-Zeile mit dem Objekt `toolUseResult`: bei Edit und bei Write auf eine vorhandene Datei (`type: "update"`) mit `structuredPatch` (Hunks mit `lines`, Präfix `+`, `-` oder Leerzeichen), bei Write auf eine neue Datei (`type: "create"`) mit leerem `structuredPatch` und dem vollständigen `content`. `userModified` war in 816 von 817 Fällen false, einmal nicht gesetzt.
+- Abgelehnte oder fehlgeschlagene Werkzeugaufrufe tragen in `toolUseResult` einen String („Error: Permission for this action was denied …“, „Error: File has not been read yet …“) und keinen Patch.
+- Anders als Assistant-Nachrichten kommen diese Zeilen je einmal vor (1.429 Zeilen, keine doppelte `uuid`).
+- `.claude.json` hält je Projekt nur `lastLinesAdded` und `lastLinesRemoved` der letzten Session; als Verlauf unbrauchbar. Die Admin-API von Anthropic liefert dieselben Zahlen je Nutzer und Tag, aber nur für Team- und Enterprise-Organisationen mit Admin-Schlüssel.
+- Stichprobe über 40 Transkripte: 806 Änderungen, 5.793 Zeilen hinzugefügt, 2.531 entfernt. Änderungen per Shell-Befehl sind nicht enthalten.
+
 ## Ergebnis
 
 Beide Quellen liefern Werte für dieses Konto. Die Arbeit geht über Phase 0 hinaus. Die Spec ist in `docs/spec.md` an die Befunde angepasst.

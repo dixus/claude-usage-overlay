@@ -29,7 +29,7 @@ Beim allerersten Start einer frisch gebauten Exe kann der Virenscanner einige Se
 - Fenster: ziehen zum Verschieben, Rechtsklick für das Menü, Doppelklick für das nächste Konto.
 - Es läuft nur eine Instanz: Ein weiterer Start der Exe blendet das laufende Overlay ein und meldet sich mit einer Tray-Benachrichtigung.
 - Hotkey `Strg+Alt+U`: Overlay ein- und ausblenden (in `config.json` änderbar).
-- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Abfrage bei api.anthropic.com, Token-Zähler (7 Tage, Monat), Aktivität (Sitzungen, Subagents), Einstellungen öffnen, Über (Version, Autor, Buch, Quellcode; öffnet den Browser), Beenden.
+- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Abfrage bei api.anthropic.com, Token-Zähler (7 Tage, Monat), Zeilen-Zähler (Code), Aktivität (Sitzungen, Subagents), Einstellungen öffnen, Über (Version, Autor, Buch, Quellcode; öffnet den Browser), Beenden.
 - Balkenfarbe: neutral unter 70 %, gelb ab 70 %, rot ab 90 %. Daten älter als 10 Minuten werden abgedimmt und mit „vor 14 min“ markiert. Ohne Daten steht „Warte auf Claude Code“; ist der Reset-Zeitpunkt überschritten, „zurückgesetzt?“.
 - Prognose: Das Overlay merkt sich das Tempo der letzten halben Stunde. Reicht das 5-Stunden-Fenster bei gleichem Tempo nicht bis zum Reset, wird die Restzeit rot; der Tooltip darauf nennt, wann es aufgebraucht wäre. Die Prognose braucht mindestens zwei Messpunkte im Abstand von 10 Minuten.
 
@@ -54,6 +54,7 @@ Das Konto wird aus Claude Codes Zustandsdatei `.claude.json` gelesen (nur das Ob
   "stale_after_minutes": 10,
   "fallback_enabled": true,
   "token_counter_enabled": false,
+  "line_counter_enabled": false,
   "activity_enabled": false,
   "account_view": "active",
   "account_labels": { "<organizationUuid>": "Firma" },
@@ -75,6 +76,14 @@ Standardmäßig aus, im Tray-Menü einschaltbar. Eine dritte Zeile zeigt die Out
 - Claude Code löscht Logs standardmäßig nach 30 Tagen. Das Overlay speichert deshalb Tagessummen je Modell. Was vor dem ersten Einschalten schon gelöscht war, fehlt; ein betroffener Vormonat trägt ein `*`. Auch wenn der Zähler länger als 30 Tage aus ist, entstehen Lücken.
 - Aus den Token-Zahlen lässt sich die Prozentanzeige nicht nachrechnen.
 
+## Zeilen-Zähler
+
+Standardmäßig aus, im Tray-Menü einschaltbar. Eine Zeile zeigt die Codezeilen, die Claude Code in den letzten 7 Tagen und im laufenden Monat hinzugefügt und entfernt hat, etwa `Zeilen 7 T: +5.793 / −2.531 · Dez: +9.102 / −3.400`. Zeigt die Maus auf die Zeile, erscheinen heute, 7 Tage, dieser und der vorige Monat mit hinzugefügten und entfernten Zeilen und der Zahl der Änderungen.
+
+- Gezählt werden nur ausgeführte Änderungen über die Dateiwerkzeuge von Claude Code (Edit, Write). Abgelehnte Änderungen hinterlassen in den Logs nur eine Fehlermeldung und zählen nicht; Änderungen per Shell-Befehl (sed, Skripte, Generatoren) sind unsichtbar. Dieselbe Lücke hat die Zeilenstatistik von Claude Code selbst.
+- Quelle sind dieselben Logs wie beim Token-Zähler, gelesen im selben Durchgang. Von jeder Patch-Zeile wird nur das Vorzeichen ausgewertet, der Text dahinter nicht gespeichert. Eine neue Datei zählt mit allen Zeilen ihres Inhalts.
+- Beim ersten Start einer Version mit Zeilen-Zähler werden die bereits für Tokens gelesenen Logs einmal nachgelesen, soweit sie noch vorhanden sind.
+
 ## Aktivität
 
 Standardmäßig aus, im Tray-Menü einschaltbar. Zeigt, wie viele Claude-Code-Sitzungen (blau) und Subagents (orange) auf diesem Rechner gerade arbeiten, alle 5 Sekunden aktualisiert. Das Diagramm darunter zeigt die letzten 3 Stunden; jeder Balken ist die höchste gleichzeitige Zahl innerhalb von 5 Minuten. Lücken heißen, dass das Overlay nicht aufgezeichnet hat.
@@ -90,7 +99,7 @@ Zeigt die Maus auf die Zahlen, erscheinen die arbeitenden Projekte; über dem Di
 | `usage.json` | Stand der aktiven Session |
 | `usage.<organizationUuid>.json` | Letzter Stand je Konto |
 | `config.json` | Einstellungen |
-| `tokens-state.json` | Token-Zähler: Tagessummen je Modell und Lesepositionen der Logdateien. Löschen verwirft den Verlauf, der älter als die Logs ist |
+| `tokens-state.json` | Token- und Zeilen-Zähler: Tagessummen und Lesepositionen der Logdateien. Löschen verwirft den Verlauf, der älter als die Logs ist |
 | `activity.json` | Aktivität der letzten 3 Stunden, nur Anzahlen |
 | `overlay.log` | Nur Zeitstempel, Quelle und Status, nie Payloads oder Token |
 | `settings.backup.json`, `statusline-install.json` | Für `--uninstall-statusline` |

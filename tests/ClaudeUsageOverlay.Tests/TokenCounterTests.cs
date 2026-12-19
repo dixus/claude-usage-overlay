@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ClaudeUsageOverlay.Core;
 
 namespace ClaudeUsageOverlay.Tests;
@@ -153,15 +154,56 @@ public sealed class TokenCounterTests : IDisposable
     }
 
     [Fact]
-    public async Task Message_contents_are_not_stored()
+    public async Task Message_and_file_contents_are_not_stored()
     {
-        Append("p/a.jsonl", Line("m1", output: 10, text: Secret));
+        Append("p/a.jsonl", Line("m1", output: 10, text: Secret) + EditLine(["+" + Secret]) + CreateLine(Secret));
 
         await Scan();
 
         var stored = File.ReadAllText(directories.Paths.TokenStateFile);
         Assert.Contains("claude-opus-5-5", stored);
         Assert.DoesNotContain(Secret, stored);
+    }
+
+    [Fact]
+    public async Task Counts_the_lines_of_carried_out_edits_and_new_files()
+    {
+        Append("p/a.jsonl", EditLine(["+a", "-b", " c"], ["+d"]) + CreateLine("x\ny\n") + Line("m1", output: 10));
+
+        await Scan();
+
+        Assert.Equal(new LineCounts(Added: 4, Removed: 1, Edits: 2), counter.History!.Lines[Today]);
+        Assert.Equal(Today, counter.History.LinesFirstScan);
+        Assert.Equal(10, counter.History.Days[Today].Output);
+    }
+
+    [Fact]
+    public async Task Rejected_edits_and_other_tool_results_count_no_lines()
+    {
+        Append("p/a.jsonl",
+            ResultLine("Error: Permission for this action was denied by the user")
+            + ResultLine(new { stdout = "+a\n-b", interrupted = false })
+            + Line("m1", output: 10, text: "\"toolUseResult\" \"structuredPatch\""));
+
+        await Scan();
+
+        Assert.Empty(counter.History!.Lines);
+        Assert.Equal(10, counter.History.Days[Today].Output);
+    }
+
+    [Fact]
+    public async Task Logs_read_before_lines_were_counted_are_caught_up_once()
+    {
+        Append("p/a.jsonl", EditLine(["+a", "+b"]) + Line("m1", output: 10));
+        await Scan();
+        ForgetLines();
+        counter = NewCounter();
+        Append("p/a.jsonl", EditLine(["-c"]));
+
+        await Scan();
+
+        Assert.Equal(new LineCounts(Added: 2, Removed: 1, Edits: 2), counter.History!.Lines[Today]);
+        Assert.Equal(10, counter.History.Days[Today].Output);
     }
 
     private TokenCounter NewCounter() => new(
@@ -177,6 +219,15 @@ public sealed class TokenCounterTests : IDisposable
     }
 
     private string LogPath(string name) => Path.Combine(directories.Paths.ClaudeProjectsDirectory, name);
+
+    /// <summary>Turns the state file into one written before the line counter existed.</summary>
+    private void ForgetLines()
+    {
+        var state = JsonNode.Parse(File.ReadAllText(directories.Paths.TokenStateFile))!.AsObject();
+        state.Remove("lines_first_scan");
+        state.Remove("lines");
+        File.WriteAllText(directories.Paths.TokenStateFile, state.ToJsonString());
+    }
 
     private void Append(string name, string content)
     {
@@ -196,5 +247,24 @@ public sealed class TokenCounterTests : IDisposable
                 content = new[] { new { type = "text", text } },
                 usage = new { input_tokens = input, output_tokens = output, cache_creation_input_tokens = cacheWrite, cache_read_input_tokens = cacheRead },
             },
+        }) + "\n";
+
+    private static string EditLine(params string[][] hunks) => ResultLine(new
+    {
+        filePath = "C:\\code\\file.cs",
+        structuredPatch = hunks.Select(lines => new { oldStart = 1, lines }),
+        userModified = false,
+    });
+
+    private static string CreateLine(string content) =>
+        ResultLine(new { type = "create", filePath = "C:\\code\\new.cs", content, structuredPatch = Array.Empty<object>() });
+
+    private static string ResultLine(object result) =>
+        JsonSerializer.Serialize(new
+        {
+            type = "user",
+            timestamp = "2026-12-19T09:00:00.000Z",
+            message = new { role = "user", content = new[] { new { type = "tool_result", tool_use_id = "t1" } } },
+            toolUseResult = result,
         }) + "\n";
 }

@@ -27,6 +27,8 @@ internal sealed class OverlayWindow : Window
     private readonly List<BlockView> blockViews = [];
     private readonly TextBlock tokens = Text(DimTextBrush);
     private TokenDisplay? tokenDisplay;
+    private readonly TextBlock lines = Text(DimTextBrush);
+    private LineDisplay? lineDisplay;
     private readonly DockPanel activityPanel = new() { Margin = new Thickness(0, 4, 0, 1), Background = Brushes.Transparent, ToolTip = "" };
     private readonly TextBlock activeSessions = Text(TextBrush);
     private readonly TextBlock activeSubagents = Text(TextBrush);
@@ -69,9 +71,25 @@ internal sealed class OverlayWindow : Window
             }
         };
 
+        lines.Margin = new Thickness(0, 1, 0, 0);
+        lines.FontSize = 10;
+        lines.ToolTip = "";
+        lines.ToolTipOpening += (_, args) =>
+        {
+            if (lineDisplay is { Rows.Count: > 0 } display)
+            {
+                lines.ToolTip = LineTable(display);
+            }
+            else
+            {
+                args.Handled = true;
+            }
+        };
+
         var panel = new StackPanel { MinWidth = 204 };
         panel.Children.Add(blocks);
         panel.Children.Add(tokens);
+        panel.Children.Add(lines);
         BuildActivityPanel();
         panel.Children.Add(activityPanel);
         Content = new Border
@@ -127,7 +145,7 @@ internal sealed class OverlayWindow : Window
         }
     }
 
-    public void Render(IReadOnlyList<OverlayState> states, TokenDisplay? tokenInfo, ActivityDisplay? activity)
+    public void Render(IReadOnlyList<OverlayState> states, TokenDisplay? tokenInfo, LineDisplay? lineInfo, ActivityDisplay? activity)
     {
         while (blockViews.Count < states.Count)
         {
@@ -149,6 +167,10 @@ internal sealed class OverlayWindow : Window
         tokenDisplay = tokenInfo;
         tokens.Visibility = tokenInfo is null ? Visibility.Collapsed : Visibility.Visible;
         tokens.Text = tokenInfo?.Line ?? "";
+
+        lineDisplay = lineInfo;
+        lines.Visibility = lineInfo is null ? Visibility.Collapsed : Visibility.Visible;
+        lines.Text = lineInfo?.Line ?? "";
 
         activityDisplay = activity;
         activityPanel.Visibility = activity is null ? Visibility.Collapsed : Visibility.Visible;
@@ -190,15 +212,23 @@ internal sealed class OverlayWindow : Window
         static Border Swatch(Brush brush) => new() { Width = 7, Height = 7, CornerRadius = new CornerRadius(2), Background = brush, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
     }
 
-    private static StackPanel TokenTable(TokenDisplay display)
+    private static StackPanel TokenTable(TokenDisplay display) => Table(
+        display.Rows.Prepend(new TokenRow("", "Output", "Input", "Cache geschr.", "Cache gelesen"))
+            .Select(row => new[] { row.Label, row.Output, row.Input, row.CacheWrite, row.CacheRead }),
+        display.Note);
+
+    private static StackPanel LineTable(LineDisplay display) => Table(
+        display.Rows.Prepend(new LineRow("", "Hinzugefügt", "Entfernt", "Änderungen"))
+            .Select(row => new[] { row.Label, row.Added, row.Removed, row.Edits }),
+        display.Note);
+
+    private static StackPanel Table(IEnumerable<string[]> rows, string? note)
     {
         var grid = new Grid();
-        var rows = display.Rows.Prepend(new TokenRow("", "Output", "Input", "Cache geschr.", "Cache gelesen"));
-        foreach (var row in rows)
+        foreach (var cells in rows)
         {
             var index = grid.RowDefinitions.Count;
             grid.RowDefinitions.Add(new RowDefinition());
-            string[] cells = [row.Label, row.Output, row.Input, row.CacheWrite, row.CacheRead];
             for (var column = 0; column < cells.Length; column++)
             {
                 if (index == 0)
@@ -220,9 +250,9 @@ internal sealed class OverlayWindow : Window
 
         var panel = new StackPanel();
         panel.Children.Add(grid);
-        if (display.Note is not null)
+        if (note is not null)
         {
-            panel.Children.Add(new TextBlock { Text = display.Note, Margin = new Thickness(0, 4, 0, 0) });
+            panel.Children.Add(new TextBlock { Text = note, Margin = new Thickness(0, 4, 0, 0) });
         }
 
         return panel;

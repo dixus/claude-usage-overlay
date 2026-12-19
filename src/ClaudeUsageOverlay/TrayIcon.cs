@@ -14,6 +14,7 @@ internal interface ITrayActions
     bool AutostartEnabled { get; }
     bool FallbackEnabled { get; }
     bool TokenCounterEnabled { get; }
+    bool LineCounterEnabled { get; }
     bool ActivityEnabled { get; }
     double Opacity { get; }
     IReadOnlyList<(string Id, string Label)> KnownAccounts { get; }
@@ -24,6 +25,7 @@ internal interface ITrayActions
     void SetAutostart(bool enabled);
     void SetFallback(bool enabled);
     void SetTokenCounter(bool enabled);
+    void SetLineCounter(bool enabled);
     void SetActivity(bool enabled);
     void SetOpacity(double opacity);
     void SetAccountView(string view);
@@ -60,6 +62,10 @@ internal sealed class TrayIcon : IDisposable
         {
             ToolTipText = "Zählt die Output-Tokens aus den lokalen Claude-Code-Logs dieses Rechners, über alle Konten. Details beim Zeigen auf die Zeile.",
         };
+        var lines = new Forms.ToolStripMenuItem("Zeilen-Zähler (Code, 7 Tage, Monat)", null, (_, _) => actions.SetLineCounter(!actions.LineCounterEnabled))
+        {
+            ToolTipText = "Zählt die von Claude Code ausgeführten Dateiänderungen aus den lokalen Logs: hinzugefügte und entfernte Zeilen. Abgelehnte Änderungen und Änderungen per Shell-Befehl zählen nicht.",
+        };
         var activity = new Forms.ToolStripMenuItem("Aktivität (Sitzungen, Subagents)", null, (_, _) => actions.SetActivity(!actions.ActivityEnabled))
         {
             ToolTipText = "Zeigt, wie viele Claude-Code-Sitzungen und Subagents auf diesem Rechner gerade arbeiten, mit Diagramm der letzten 3 Stunden.",
@@ -73,6 +79,7 @@ internal sealed class TrayIcon : IDisposable
             autostart,
             fallback,
             tokens,
+            lines,
             activity,
             new Forms.ToolStripSeparator(),
             new Forms.ToolStripMenuItem("Einstellungen öffnen", null, (_, _) => actions.OpenSettings()),
@@ -86,6 +93,7 @@ internal sealed class TrayIcon : IDisposable
             autostart.Checked = actions.AutostartEnabled;
             fallback.Checked = actions.FallbackEnabled;
             tokens.Checked = actions.TokenCounterEnabled;
+            lines.Checked = actions.LineCounterEnabled;
             activity.Checked = actions.ActivityEnabled;
             foreach (Forms.ToolStripMenuItem item in opacity.DropDownItems)
             {

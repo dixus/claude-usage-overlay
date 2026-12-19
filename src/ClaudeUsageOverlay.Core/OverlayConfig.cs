@@ -45,6 +45,9 @@ public sealed record OverlayConfig
     /// <summary>Third line with the tokens of 7 days and the month from the local Claude Code logs; off by default.</summary>
     public bool TokenCounterEnabled { get; set; }
 
+    /// <summary>Line with the added and removed code lines of 7 days and the month from the same logs; off by default.</summary>
+    public bool LineCounterEnabled { get; set; }
+
     /// <summary>Running sessions and subagents with a chart of the last hours; off by default.</summary>
     public bool ActivityEnabled { get; set; }
 
@@ -84,6 +87,7 @@ public sealed record OverlayConfig
         && StaleAfterMinutes == other.StaleAfterMinutes
         && FallbackEnabled == other.FallbackEnabled
         && TokenCounterEnabled == other.TokenCounterEnabled
+        && LineCounterEnabled == other.LineCounterEnabled
         && ActivityEnabled == other.ActivityEnabled
         && AccountView == other.AccountView
         && Position == other.Position

@@ -39,11 +39,37 @@ public class TokenDisplayTests
         Assert.Null(display.Note);
     }
 
-    private static TokenHistory History(DateOnly firstScan) => new(firstScan, new Dictionary<DateOnly, TokenCounts>
+    [Fact]
+    public void Line_display_sums_the_same_periods_with_signed_grouped_numbers()
     {
-        [new(2026, 11, 30)] = new(0, 8_000_000, 0, 0),
-        [new(2026, 12, 12)] = new(0, 4_000_000, 0, 0),
-        [new(2026, 12, 13)] = new(0, 2_000_000, 0, 0),
-        [new(2026, 12, 19)] = new(0, 1_000_000, 0, 0),
-    });
+        var display = LineDisplay.Build(History(new DateOnly(2026, 12, 19)), new DateOnly(2026, 12, 19));
+
+        Assert.Equal("Zeilen 7 T: +1.200 / −45 · Dez: +5.200 / −145", display.Line);
+        Assert.Equal(["Heute", "7 Tage", "Dez", "Nov*"], display.Rows.Select(row => row.Label));
+        Assert.Equal(["1.000", "1.200", "5.200", "8.000"], display.Rows.Select(row => row.Added));
+        Assert.Equal(["1", "3", "7", "8"], display.Rows.Select(row => row.Edits));
+        Assert.Equal("* vor dem 19.11.2026 evtl. unvollständig", display.Note);
+    }
+
+    [Fact]
+    public void Line_display_says_so_while_the_first_scan_is_running() =>
+        Assert.Equal("Zeilen: Logs werden gelesen …", LineDisplay.Build(null, new DateOnly(2026, 12, 19)).Line);
+
+    private static TokenHistory History(DateOnly firstScan) => new(
+        firstScan,
+        new Dictionary<DateOnly, TokenCounts>
+        {
+            [new(2026, 11, 30)] = new(0, 8_000_000, 0, 0),
+            [new(2026, 12, 12)] = new(0, 4_000_000, 0, 0),
+            [new(2026, 12, 13)] = new(0, 2_000_000, 0, 0),
+            [new(2026, 12, 19)] = new(0, 1_000_000, 0, 0),
+        },
+        firstScan,
+        new Dictionary<DateOnly, LineCounts>
+        {
+            [new(2026, 11, 30)] = new(8_000, 0, 8),
+            [new(2026, 12, 12)] = new(4_000, 100, 4),
+            [new(2026, 12, 13)] = new(200, 30, 2),
+            [new(2026, 12, 19)] = new(1_000, 15, 1),
+        });
 }

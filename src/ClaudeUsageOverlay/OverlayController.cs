@@ -64,6 +64,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     public bool AutostartEnabled => Autostart.IsEnabled;
     public bool FallbackEnabled => config.FallbackEnabled;
     public bool TokenCounterEnabled => config.TokenCounterEnabled;
+    public bool LineCounterEnabled => config.LineCounterEnabled;
     public bool ActivityEnabled => config.ActivityEnabled;
     public double Opacity => config.Opacity;
     public IReadOnlyList<(string Id, string Label)> KnownAccounts => AccountViews.Known(config, accounts);
@@ -130,7 +131,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
                 _ = fallback.PollIfDueAsync(snapshot?.FetchedAt);
             }
 
-            if (config.TokenCounterEnabled)
+            if (config.TokenCounterEnabled || config.LineCounterEnabled)
             {
                 // Also on the thread pool; the next tick draws the new totals.
                 _ = tokenCounter.ScanIfDueAsync();
@@ -187,6 +188,12 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     public void SetTokenCounter(bool enabled)
     {
         SaveConfig(config with { TokenCounterEnabled = enabled });
+        Refresh();
+    }
+
+    public void SetLineCounter(bool enabled)
+    {
+        SaveConfig(config with { LineCounterEnabled = enabled });
         Refresh();
     }
 
@@ -248,8 +255,9 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         var blocks = AccountViews.Resolve(config, snapshot, accounts);
         var states = DisplayModel.BuildBlocks(blocks, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local, s => trends.TryGetValue(TrendKey(s), out var trend) ? trend.ExhaustsAt() : null);
         var tokens = config.TokenCounterEnabled ? TokenDisplay.Build(tokenCounter.History, DateOnly.FromDateTime(DateTime.Now)) : null;
+        var lines = config.LineCounterEnabled ? LineDisplay.Build(tokenCounter.History, DateOnly.FromDateTime(DateTime.Now)) : null;
         var activity = config.ActivityEnabled ? ActivityDisplay.Build(activityTracker.State, TimeProvider.System.GetUtcNow(), TimeZoneInfo.Local) : null;
-        window.Render(states, tokens, activity);
+        window.Render(states, tokens, lines, activity);
         tray.Tooltip = DisplayModel.Tooltip(states[0]);
     }
 

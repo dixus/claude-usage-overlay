@@ -19,6 +19,12 @@ public readonly record struct TokenCounts(long Input, long Output, long CacheWri
         new(Math.Max(a.Input, b.Input), Math.Max(a.Output, b.Output), Math.Max(a.CacheWrite, b.CacheWrite), Math.Max(a.CacheRead, b.CacheRead));
 }
 
+/// <summary>Lines of the file changes Claude Code carried out, as its logs record them.</summary>
+public readonly record struct LineCounts(long Added, long Removed, long Edits)
+{
+    public static LineCounts operator +(LineCounts a, LineCounts b) => new(a.Added + b.Added, a.Removed + b.Removed, a.Edits + b.Edits);
+}
+
 /// <summary>
 /// <c>tokens-state.json</c>: daily totals per model plus the read position of every log file. Both live in
 /// one file so that an atomic write keeps them consistent. The totals outlive the logs, which Claude Code deletes.
@@ -29,6 +35,12 @@ internal sealed class TokenState
 
     /// <summary>Local day, then model id.</summary>
     public SortedDictionary<DateOnly, Dictionary<string, TokenCounts>> Days { get; set; } = new();
+
+    /// <summary>Day of the first scan that counted lines; null in a file written before the line counter existed.</summary>
+    public DateOnly? LinesFirstScan { get; set; }
+
+    /// <summary>Local day.</summary>
+    public SortedDictionary<DateOnly, LineCounts> Lines { get; set; } = new();
 
     /// <summary>Keyed by path relative to the projects directory.</summary>
     public Dictionary<string, TokenFileState> Files { get; set; } = new();
