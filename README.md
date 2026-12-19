@@ -1,5 +1,7 @@
 # Claude Usage Overlay
 
+*English summary: a small Windows overlay that always shows how much of your Claude subscription is used (5-hour and 7-day window, percent and time to reset), switchable between accounts, with an optional token counter. German interface. Download the latest exe from [Releases](https://github.com/dixus/claude-usage-overlay/releases/latest); the story behind it is on [ledgerofchance.com/behind-the-scenes.html](https://ledgerofchance.com/behind-the-scenes.html).*
+
 Kleines Windows-Overlay, das den Verbrauch des Claude-Abos dauerhaft anzeigt: das 5-Stunden-Fenster und das 7-Tage-Fenster, jeweils mit Prozent und Zeit bis zum Reset. Die Werte kommen aus der Statusline von Claude Code; wer mit mehreren Konten arbeitet, schaltet die Anzeige zwischen ihnen um.
 
 ## Voraussetzungen

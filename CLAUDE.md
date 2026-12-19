@@ -3,7 +3,7 @@
 Small Windows overlay that shows the Claude subscription usage (5-hour and 7-day window, percent and time to reset).
 The authoritative description is [docs/spec.md](docs/spec.md); verified facts about Claude Code and the usage endpoint are in [docs/findings.md](docs/findings.md). Read both before changing behaviour.
 
-Private project of Holger (GitHub `dixus/claude-usage-overlay`). General working rules: [.claude/rules/instincts.md](.claude/rules/instincts.md).
+Project of Holger (GitHub `dixus/claude-usage-overlay`). General working rules: [.claude/rules/instincts.md](.claude/rules/instincts.md).
 
 ## Layout
 
