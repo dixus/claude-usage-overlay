@@ -1,0 +1,132 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using Forms = System.Windows.Forms;
+
+namespace ClaudeUsageOverlay;
+
+/// <summary>Callbacks and current states the tray menu needs; implemented by <see cref="OverlayController"/>.</summary>
+internal interface ITrayActions
+{
+    bool OverlayVisible { get; }
+    bool ClickThrough { get; }
+    bool AutostartEnabled { get; }
+    bool FallbackEnabled { get; }
+    bool TokenCounterEnabled { get; }
+    double Opacity { get; }
+
+    void ToggleVisible();
+    void SetClickThrough(bool enabled);
+    void SetAutostart(bool enabled);
+    void SetFallback(bool enabled);
+    void SetTokenCounter(bool enabled);
+    void SetOpacity(double opacity);
+    void OpenSettings();
+    void Exit();
+}
+
+internal sealed class TrayIcon : IDisposable
+{
+    private readonly Forms.NotifyIcon icon;
+    private readonly Icon image;
+    private readonly ITrayActions actions;
+
+    public TrayIcon(ITrayActions actions)
+    {
+        this.actions = actions;
+        image = DrawIcon();
+        var menu = new Forms.ContextMenuStrip();
+        var toggle = new Forms.ToolStripMenuItem("Ein-/Ausblenden", null, (_, _) => actions.ToggleVisible()) { Font = new Font(Forms.Control.DefaultFont, FontStyle.Bold) };
+        var clickThrough = new Forms.ToolStripMenuItem("Klick-Durchlässigkeit", null, (_, _) => actions.SetClickThrough(!actions.ClickThrough));
+        var opacity = new Forms.ToolStripMenuItem("Deckkraft");
+        foreach (var percent in new[] { 40, 60, 80, 90, 100 })
+        {
+            opacity.DropDownItems.Add(new Forms.ToolStripMenuItem($"{percent} %", null, (_, _) => actions.SetOpacity(percent / 100.0)) { Tag = percent });
+        }
+
+        var autostart = new Forms.ToolStripMenuItem("Autostart mit Windows", null, (_, _) => actions.SetAutostart(!actions.AutostartEnabled));
+        var fallback = new Forms.ToolStripMenuItem("Fallback: Usage-Endpoint (inoffiziell)", null, (_, _) => actions.SetFallback(!actions.FallbackEnabled))
+        {
+            ToolTipText = "Fragt alle 5 Minuten api.anthropic.com mit dem Claude-Code-Token ab, wenn keine Statusline-Daten kommen. Nicht offiziell freigegeben.",
+        };
+        var tokens = new Forms.ToolStripMenuItem("Token-Zähler (heute)", null, (_, _) => actions.SetTokenCounter(!actions.TokenCounterEnabled));
+        menu.Items.AddRange([
+            toggle,
+            clickThrough,
+            opacity,
+            new Forms.ToolStripSeparator(),
+            autostart,
+            fallback,
+            tokens,
+            new Forms.ToolStripSeparator(),
+            new Forms.ToolStripMenuItem("Einstellungen öffnen", null, (_, _) => actions.OpenSettings()),
+            new Forms.ToolStripMenuItem("Beenden", null, (_, _) => actions.Exit()),
+        ]);
+        menu.Opening += (_, _) =>
+        {
+            clickThrough.Checked = actions.ClickThrough;
+            autostart.Checked = actions.AutostartEnabled;
+            fallback.Checked = actions.FallbackEnabled;
+            tokens.Checked = actions.TokenCounterEnabled;
+            foreach (Forms.ToolStripMenuItem item in opacity.DropDownItems)
+            {
+                item.Checked = Math.Abs((int)item.Tag! - actions.Opacity * 100) < 0.5;
+            }
+        };
+
+        icon = new Forms.NotifyIcon { Icon = image, Text = "Claude Usage", ContextMenuStrip = menu, Visible = true };
+        icon.MouseClick += (_, args) =>
+        {
+            if (args.Button == Forms.MouseButtons.Left)
+            {
+                actions.ToggleVisible();
+            }
+        };
+    }
+
+    public string Tooltip
+    {
+        set => icon.Text = value.Length <= 63 ? value : value[..63];
+    }
+
+    /// <summary>Shows the tray menu at the cursor (right-click on the overlay).</summary>
+    public void ShowMenuAtCursor() => icon.ContextMenuStrip!.Show(Forms.Cursor.Position);
+
+    public void Dispose()
+    {
+        icon.Visible = false;
+        icon.ContextMenuStrip?.Dispose();
+        icon.Dispose();
+        image.Dispose();
+    }
+
+    /// <summary>Two small bars, drawn at runtime so the repo needs no binary icon.</summary>
+    private static Icon DrawIcon()
+    {
+        using var bitmap = new Bitmap(32, 32);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.Clear(Color.Transparent);
+            using var background = new SolidBrush(Color.FromArgb(0x1A, 0x1B, 0x1F));
+            graphics.FillEllipse(background, 0, 0, 31, 31);
+            using var track = new SolidBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80));
+            using var blue = new SolidBrush(Color.FromArgb(0x8A, 0xA4, 0xC8));
+            using var orange = new SolidBrush(Color.FromArgb(0xD9, 0x77, 0x57));
+            graphics.FillRectangle(track, 6, 9, 20, 5);
+            graphics.FillRectangle(orange, 6, 9, 13, 5);
+            graphics.FillRectangle(track, 6, 18, 20, 5);
+            graphics.FillRectangle(blue, 6, 18, 7, 5);
+        }
+
+        var handle = bitmap.GetHicon();
+        try
+        {
+            using var temporary = Icon.FromHandle(handle);
+            return (Icon)temporary.Clone();
+        }
+        finally
+        {
+            NativeMethods.DestroyIcon(handle);
+        }
+    }
+}

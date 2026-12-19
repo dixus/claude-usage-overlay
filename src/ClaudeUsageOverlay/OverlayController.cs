@@ -1,0 +1,304 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using ClaudeUsageOverlay.Core;
+using Microsoft.Win32;
+
+namespace ClaudeUsageOverlay;
+
+internal static class OverlayApplication
+{
+    public static int Run()
+    {
+        using var instance = new Mutex(true, @"Local\ClaudeUsageOverlay", out var isFirst);
+        if (!isFirst)
+        {
+            return 0;
+        }
+
+        var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        using var controller = new OverlayController(application, AppPaths.FromEnvironment());
+        controller.Start();
+        application.Run();
+        return 0;
+    }
+}
+
+/// <summary>
+/// Wires cache file, config, window and tray together. The cache is watched for changes;
+/// the countdown is recomputed locally once a second without fetching anything.
+/// </summary>
+internal sealed class OverlayController(Application application, AppPaths paths) : ITrayActions, IDisposable
+{
+    private const int HotkeyId = 0x5543;
+
+    private readonly CacheStore cache = new(paths.CacheFile);
+    private readonly ActivityLog log = new(paths.LogFile, TimeProvider.System);
+    private readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer debounce = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    private OverlayConfig config = new();
+    private OverlayWindow window = null!;
+    private TrayIcon tray = null!;
+    private FileSystemWatcher? watcher;
+    private UsageSnapshot? snapshot;
+    private DateTimeOffset? cacheWriteTime;
+    private bool hotkeyRegistered;
+    private string? registeredHotkey;
+
+    public bool OverlayVisible => window.IsVisible;
+    public bool ClickThrough => config.ClickThrough;
+    public bool AutostartEnabled => Autostart.IsEnabled;
+    public bool FallbackEnabled => config.FallbackEnabled;
+    public bool TokenCounterEnabled => config.TokenCounterEnabled;
+    public double Opacity => config.Opacity;
+
+    public void Start()
+    {
+        Directory.CreateDirectory(paths.DataDirectory);
+        config = OverlayConfig.Load(paths.ConfigFile);
+        if (!File.Exists(paths.ConfigFile))
+        {
+            SaveConfig(config);
+        }
+
+        window = new OverlayWindow { Opacity = config.Opacity, ClickThrough = config.ClickThrough, Left = -32000, Top = -32000 };
+        window.Moved += SavePosition;
+        window.MenuRequested += () => tray.ShowMenuAtCursor();
+        tray = new TrayIcon(this);
+
+        var handle = new WindowInteropHelper(window).EnsureHandle();
+        HwndSource.FromHwnd(handle)!.AddHook(WindowProc);
+        RegisterHotkey();
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+
+        ReloadCache();
+        Refresh();
+        if (config.Visible)
+        {
+            ShowAtSavedPosition();
+        }
+
+        watcher = new FileSystemWatcher(paths.DataDirectory, "*.json")
+        {
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+            EnableRaisingEvents = true,
+        };
+        watcher.Changed += OnFileEvent;
+        watcher.Created += OnFileEvent;
+        watcher.Renamed += OnFileEvent;
+        debounce.Tick += (_, _) =>
+        {
+            debounce.Stop();
+            ReloadConfig();
+            ReloadCache();
+            Refresh();
+        };
+        tick.Tick += (_, _) =>
+        {
+            // Safety net for missed watcher events: a stat per second is cheap.
+            if (cache.LastWriteTime() != cacheWriteTime)
+            {
+                ReloadCache();
+            }
+
+            Refresh();
+        };
+        tick.Start();
+        log.Write(ActivityLog.Source.Overlay, "started");
+    }
+
+    public void ToggleVisible()
+    {
+        if (window.IsVisible)
+        {
+            window.Hide();
+        }
+        else
+        {
+            ShowAtSavedPosition();
+        }
+
+        SaveConfig(config with { Visible = window.IsVisible });
+    }
+
+    public void SetClickThrough(bool enabled)
+    {
+        window.ClickThrough = enabled;
+        SaveConfig(config with { ClickThrough = enabled });
+    }
+
+    public void SetAutostart(bool enabled) => Autostart.Set(enabled);
+
+    public void SetFallback(bool enabled) => SaveConfig(config with { FallbackEnabled = enabled });
+
+    public void SetTokenCounter(bool enabled) => SaveConfig(config with { TokenCounterEnabled = enabled });
+
+    public void SetOpacity(double opacity)
+    {
+        window.Opacity = Math.Clamp(opacity, OverlayConfig.MinimumOpacity, 1);
+        SaveConfig(config with { Opacity = window.Opacity });
+    }
+
+    public void OpenSettings()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(paths.ConfigFile) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // No program is associated with .json files.
+            Process.Start(new ProcessStartInfo("notepad.exe", $"\"{paths.ConfigFile}\"") { UseShellExecute = false });
+        }
+    }
+
+    public void Exit()
+    {
+        log.Write(ActivityLog.Source.Overlay, "stopped");
+        application.Shutdown();
+    }
+
+    public void Dispose()
+    {
+        tick.Stop();
+        debounce.Stop();
+        watcher?.Dispose();
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        if (hotkeyRegistered)
+        {
+            NativeMethods.UnregisterHotKey(window.Handle, HotkeyId);
+        }
+
+        tray?.Dispose();
+    }
+
+    private void Refresh()
+    {
+        var state = DisplayModel.Build(snapshot, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local);
+        window.Render(state, null);
+        tray.Tooltip = DisplayModel.Tooltip(state);
+    }
+
+    private void ReloadCache()
+    {
+        cacheWriteTime = cache.LastWriteTime();
+        snapshot = cache.TryRead();
+    }
+
+    private void ReloadConfig()
+    {
+        var loaded = OverlayConfig.Load(paths.ConfigFile);
+        if (loaded == config)
+        {
+            return;
+        }
+
+        config = loaded;
+        window.Opacity = config.Opacity;
+        window.ClickThrough = config.ClickThrough;
+        RegisterHotkey();
+    }
+
+    private void SaveConfig(OverlayConfig updated)
+    {
+        config = updated;
+        try
+        {
+            config.Save(paths.ConfigFile);
+        }
+        catch (IOException)
+        {
+            log.Write(ActivityLog.Source.Overlay, "config-save-failed");
+        }
+    }
+
+    private void OnFileEvent(object sender, FileSystemEventArgs args)
+    {
+        if (args.Name is "usage.json" or "config.json")
+        {
+            application.Dispatcher.BeginInvoke(() =>
+            {
+                debounce.Stop();
+                debounce.Start();
+            });
+        }
+    }
+
+    private void ShowAtSavedPosition()
+    {
+        window.Show();
+        window.UpdateLayout();
+        var size = NativeMethods.GetWindowRect(window.Handle);
+        var (x, y) = Placement.Resolve(config.Position, size.Width, size.Height, NativeMethods.Monitors());
+        NativeMethods.MoveWindow(window.Handle, x, y);
+    }
+
+    private void SavePosition()
+    {
+        var rect = NativeMethods.GetWindowRect(window.Handle);
+        SaveConfig(config with { Position = new WindowPosition(rect.Left, rect.Top, NativeMethods.MonitorName(window.Handle)) });
+    }
+
+    /// <summary>After a monitor was removed or rearranged, pull the window back where it can be seen.</summary>
+    private void EnsureOnScreen()
+    {
+        if (!window.IsVisible)
+        {
+            return;
+        }
+
+        var rect = NativeMethods.GetWindowRect(window.Handle);
+        var monitors = NativeMethods.Monitors();
+        if (!Placement.IsVisible(rect, monitors))
+        {
+            var (x, y) = Placement.Resolve(config.Position, rect.Width, rect.Height, monitors);
+            NativeMethods.MoveWindow(window.Handle, x, y);
+            log.Write(ActivityLog.Source.Overlay, "repositioned");
+        }
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs args) =>
+        application.Dispatcher.BeginInvoke(DispatcherPriority.Background, EnsureOnScreen);
+
+    private void RegisterHotkey()
+    {
+        if (registeredHotkey == config.Hotkey)
+        {
+            return;
+        }
+
+        if (hotkeyRegistered)
+        {
+            NativeMethods.UnregisterHotKey(window.Handle, HotkeyId);
+            hotkeyRegistered = false;
+        }
+
+        registeredHotkey = config.Hotkey;
+        if (HotkeyParser.Parse(config.Hotkey) is { } hotkey)
+        {
+            hotkeyRegistered = NativeMethods.RegisterHotKey(window.Handle, HotkeyId, hotkey.Modifiers | NativeMethods.ModNoRepeat, hotkey.VirtualKey);
+        }
+
+        if (!hotkeyRegistered)
+        {
+            log.Write(ActivityLog.Source.Overlay, "hotkey-unavailable");
+        }
+    }
+
+    private IntPtr WindowProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        switch (message)
+        {
+            case NativeMethods.WmHotkey when wParam.ToInt32() == HotkeyId:
+                ToggleVisible();
+                handled = true;
+                break;
+            case NativeMethods.WmDpiChanged or NativeMethods.WmDisplayChange:
+                application.Dispatcher.BeginInvoke(DispatcherPriority.Background, EnsureOnScreen);
+                break;
+        }
+
+        return IntPtr.Zero;
+    }
+}

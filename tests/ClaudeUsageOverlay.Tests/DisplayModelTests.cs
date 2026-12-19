@@ -1,0 +1,109 @@
+using ClaudeUsageOverlay.Core;
+
+namespace ClaudeUsageOverlay.Tests;
+
+public class DisplayModelTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 21, 8, 25, 0, TimeSpan.Zero);
+    private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
+
+    private static UsageSnapshot Snapshot(UsageWindow? fiveHour, UsageWindow? sevenDay, DateTimeOffset? fetchedAt = null) =>
+        new(1, "statusline", fetchedAt ?? Now.AddMinutes(-1), fiveHour, sevenDay);
+
+    [Fact]
+    public void NoSnapshot_ShowsWaitingMessageAndNoBars()
+    {
+        var state = DisplayModel.Build(null, Now, new OverlayConfig(), Berlin);
+
+        Assert.False(state.HasData);
+        Assert.Equal("Warte auf Claude Code", state.Message);
+        Assert.Null(state.FiveHour);
+        Assert.Null(state.SevenDay);
+    }
+
+    [Fact]
+    public void FreshSnapshot_ShowsCountdownAndWeekday()
+    {
+        var state = DisplayModel.Build(
+            Snapshot(new UsageWindow(42, Now.AddMinutes(155)), new UsageWindow(14, new DateTimeOffset(2026, 12, 23, 7, 30, 0, TimeSpan.Zero))),
+            Now, new OverlayConfig(), Berlin);
+
+        Assert.Equal(new WindowRow("5h", 42, "42 %", "2h 35m", BarLevel.Normal), state.FiveHour);
+        Assert.Equal(new WindowRow("7d", 14, "14 %", "Mi 08:30", BarLevel.Normal), state.SevenDay);
+        Assert.False(state.Stale);
+        Assert.Null(state.AgeText);
+    }
+
+    [Theory]
+    [InlineData(69.9, BarLevel.Normal)]
+    [InlineData(70, BarLevel.Warning)]
+    [InlineData(89.9, BarLevel.Warning)]
+    [InlineData(90, BarLevel.Critical)]
+    [InlineData(100, BarLevel.Critical)]
+    public void BarColour_FollowsDefaultThresholds(double percent, BarLevel expected)
+    {
+        Assert.Equal(expected, DisplayModel.LevelFor(percent, new OverlayConfig()));
+    }
+
+    [Fact]
+    public void BarColour_FollowsConfiguredThresholds()
+    {
+        var config = new OverlayConfig { WarningThreshold = 50, CriticalThreshold = 60 };
+
+        Assert.Equal(BarLevel.Warning, DisplayModel.LevelFor(55, config));
+        Assert.Equal(BarLevel.Critical, DisplayModel.LevelFor(60, config));
+    }
+
+    [Fact]
+    public void DataOlderThanTenMinutes_IsStaleWithAge()
+    {
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null, Now.AddMinutes(-14)), Now, new OverlayConfig(), Berlin);
+
+        Assert.True(state.Stale);
+        Assert.Equal("vor 14 min", state.AgeText);
+    }
+
+    [Fact]
+    public void DataExactlyTenMinutesOld_IsNotYetStale()
+    {
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null, Now.AddMinutes(-10)), Now, new OverlayConfig(), Berlin);
+
+        Assert.False(state.Stale);
+    }
+
+    [Fact]
+    public void PassedReset_HidesOldPercentage()
+    {
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(95, Now.AddSeconds(-1)), new UsageWindow(30, Now.AddDays(1))), Now, new OverlayConfig(), Berlin);
+
+        Assert.Equal(new WindowRow("5h", null, "–", "zurückgesetzt?", BarLevel.Normal), state.FiveHour);
+        Assert.Equal(30, state.SevenDay!.Percent);
+    }
+
+    [Fact]
+    public void MissingWindow_HasNoBarAndIsNotShownAsZero()
+    {
+        var state = DisplayModel.Build(Snapshot(null, new UsageWindow(30, Now.AddDays(1))), Now, new OverlayConfig(), Berlin);
+
+        Assert.Null(state.FiveHour!.Percent);
+        Assert.Equal("–", state.FiveHour.PercentText);
+    }
+
+    [Fact]
+    public void InactiveWindow_ShowsPercentWithoutCountdown()
+    {
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(0, null), new UsageWindow(100, Now.AddHours(3))), Now, new OverlayConfig(), Berlin);
+
+        Assert.Equal(new WindowRow("5h", 0, "0 %", "inaktiv", BarLevel.Normal), state.FiveHour);
+        Assert.Equal(BarLevel.Critical, state.SevenDay!.Level);
+    }
+
+    [Fact]
+    public void Tooltip_StaysWithinWindowsLimit()
+    {
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), new UsageWindow(14, Now.AddDays(2))), Now, new OverlayConfig(), Berlin);
+
+        Assert.Equal("Claude Usage · 5h 42 % · 7d 14 %", DisplayModel.Tooltip(state));
+        Assert.True(DisplayModel.Tooltip(state).Length <= 63);
+    }
+}

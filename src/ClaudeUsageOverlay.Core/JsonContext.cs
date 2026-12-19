@@ -10,3 +10,11 @@ namespace ClaudeUsageOverlay.Core;
 [JsonSerializable(typeof(UsageSnapshot))]
 [JsonSerializable(typeof(StatuslineInstaller.InstallState))]
 internal sealed partial class CacheJsonContext : JsonSerializerContext;
+
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
+    ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+    AllowTrailingCommas = true)]
+[JsonSerializable(typeof(OverlayConfig))]
+internal sealed partial class ConfigJsonContext : JsonSerializerContext;
