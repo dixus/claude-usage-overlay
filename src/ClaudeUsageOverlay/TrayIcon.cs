@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using ClaudeUsageOverlay.Core;
 using Forms = System.Windows.Forms;
 
 namespace ClaudeUsageOverlay;
@@ -13,6 +14,8 @@ internal interface ITrayActions
     bool FallbackEnabled { get; }
     bool TokenCounterEnabled { get; }
     double Opacity { get; }
+    IReadOnlyList<(string Id, string Label)> KnownAccounts { get; }
+    string AccountView { get; }
 
     void ToggleVisible();
     void SetClickThrough(bool enabled);
@@ -20,6 +23,7 @@ internal interface ITrayActions
     void SetFallback(bool enabled);
     void SetTokenCounter(bool enabled);
     void SetOpacity(double opacity);
+    void SetAccountView(string view);
     void OpenSettings();
     void Exit();
 }
@@ -43,6 +47,7 @@ internal sealed class TrayIcon : IDisposable
             opacity.DropDownItems.Add(new Forms.ToolStripMenuItem($"{percent} %", null, (_, _) => actions.SetOpacity(percent / 100.0)) { Tag = percent });
         }
 
+        var account = new Forms.ToolStripMenuItem("Konto");
         var autostart = new Forms.ToolStripMenuItem("Autostart mit Windows", null, (_, _) => actions.SetAutostart(!actions.AutostartEnabled));
         var fallback = new Forms.ToolStripMenuItem("Fallback: Usage-Endpoint (inoffiziell)", null, (_, _) => actions.SetFallback(!actions.FallbackEnabled))
         {
@@ -53,6 +58,7 @@ internal sealed class TrayIcon : IDisposable
             toggle,
             clickThrough,
             opacity,
+            account,
             new Forms.ToolStripSeparator(),
             autostart,
             fallback,
@@ -63,6 +69,7 @@ internal sealed class TrayIcon : IDisposable
         ]);
         menu.Opening += (_, _) =>
         {
+            RebuildAccountMenu(account);
             clickThrough.Checked = actions.ClickThrough;
             autostart.Checked = actions.AutostartEnabled;
             fallback.Checked = actions.FallbackEnabled;
@@ -87,6 +94,36 @@ internal sealed class TrayIcon : IDisposable
     {
         set => icon.Text = value.Length <= 63 ? value : value[..63];
     }
+
+    /// <summary>Active session, one entry per known account, all. Rebuilt on every opening: accounts appear over time.</summary>
+    private void RebuildAccountMenu(Forms.ToolStripMenuItem account)
+    {
+        var previous = account.DropDownItems.Cast<Forms.ToolStripItem>().ToArray();
+        account.DropDownItems.Clear();
+        foreach (var item in previous)
+        {
+            item.Dispose();
+        }
+
+        account.DropDownItems.Add(ViewItem("Aktive Session", AccountViews.Active));
+        var known = actions.KnownAccounts;
+        if (known.Count == 0)
+        {
+            return;
+        }
+
+        account.DropDownItems.Add(new Forms.ToolStripSeparator());
+        foreach (var (id, label) in known)
+        {
+            account.DropDownItems.Add(ViewItem(label, id));
+        }
+
+        account.DropDownItems.Add(new Forms.ToolStripSeparator());
+        account.DropDownItems.Add(ViewItem("Alle anzeigen", AccountViews.All));
+    }
+
+    private Forms.ToolStripMenuItem ViewItem(string text, string view) =>
+        new(text, null, (_, _) => actions.SetAccountView(view)) { Checked = actions.AccountView == view };
 
     /// <summary>Shows the tray menu at the cursor (right-click on the overlay).</summary>
     public void ShowMenuAtCursor() => icon.ContextMenuStrip!.Show(Forms.Cursor.Position);

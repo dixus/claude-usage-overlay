@@ -43,6 +43,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     private FallbackPoller fallback = null!;
     private FileSystemWatcher? watcher;
     private UsageSnapshot? snapshot;
+    private IReadOnlyList<UsageSnapshot> accounts = [];
     private DateTimeOffset? cacheWriteTime;
     private bool hotkeyRegistered;
     private string? registeredHotkey;
@@ -53,6 +54,8 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     public bool FallbackEnabled => config.FallbackEnabled;
     public bool TokenCounterEnabled => config.TokenCounterEnabled;
     public double Opacity => config.Opacity;
+    public IReadOnlyList<(string Id, string Label)> KnownAccounts => AccountViews.Known(config, accounts);
+    public string AccountView => config.AccountView;
 
     public void Start()
     {
@@ -66,6 +69,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         window = new OverlayWindow { Opacity = config.Opacity, ClickThrough = config.ClickThrough, Left = -32000, Top = -32000 };
         window.Moved += SavePosition;
         window.MenuRequested += () => tray.ShowMenuAtCursor();
+        window.CycleRequested += () => SetAccountView(AccountViews.Next(config.AccountView, KnownAccounts));
         tray = new TrayIcon(this);
         fallback = new FallbackPoller(cache, paths, log, TimeProvider.System, FallbackPoller.DefaultHandler());
 
@@ -156,6 +160,12 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         SaveConfig(config with { Opacity = window.Opacity });
     }
 
+    public void SetAccountView(string view)
+    {
+        SaveConfig(config with { AccountView = view });
+        Refresh();
+    }
+
     public void OpenSettings()
     {
         try
@@ -192,15 +202,18 @@ internal sealed class OverlayController(Application application, AppPaths paths)
 
     private void Refresh()
     {
-        var state = DisplayModel.Build(snapshot, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local);
-        window.Render(state, null);
-        tray.Tooltip = DisplayModel.Tooltip(state);
+        var blocks = AccountViews.Resolve(config, snapshot, accounts);
+        var states = DisplayModel.BuildBlocks(blocks, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local);
+        window.Render(states, null);
+        tray.Tooltip = DisplayModel.Tooltip(states[0]);
     }
 
     private void ReloadCache()
     {
         cacheWriteTime = cache.LastWriteTime();
         snapshot = cache.TryRead();
+        // The per-account copies are written in the same breath as usage.json, so its write time covers both.
+        accounts = cache.ReadAccounts();
     }
 
     private void ReloadConfig()
@@ -232,7 +245,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
 
     private void OnFileEvent(object sender, FileSystemEventArgs args)
     {
-        if (args.Name is "usage.json" or "config.json")
+        if (args.Name is { } name && (name.StartsWith("usage.", StringComparison.Ordinal) || name == "config.json"))
         {
             application.Dispatcher.BeginInvoke(() =>
             {

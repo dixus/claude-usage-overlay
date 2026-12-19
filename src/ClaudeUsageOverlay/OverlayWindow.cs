@@ -8,8 +8,9 @@ using ClaudeUsageOverlay.Core;
 namespace ClaudeUsageOverlay;
 
 /// <summary>
-/// The borderless, transparent, always-on-top window: two lines (5h, 7d), an optional token line and a footer.
-/// It only draws an <see cref="OverlayState"/>; all rules live in <see cref="DisplayModel"/>.
+/// The borderless, transparent, always-on-top window: one block per account (title, the 5h and 7d
+/// rows, an age footer) and an optional token line. It only draws <see cref="OverlayState"/>s; the
+/// rules live in <see cref="DisplayModel"/> and <see cref="AccountViews"/>.
 /// </summary>
 internal sealed class OverlayWindow : Window
 {
@@ -22,12 +23,9 @@ internal sealed class OverlayWindow : Window
     private static readonly Brush WarningBrush = Frozen(Color.FromRgb(0xE8, 0xC5, 0x47));
     private static readonly Brush CriticalBrush = Frozen(Color.FromRgb(0xE5, 0x53, 0x4B));
 
-    private readonly TextBlock message = Text(TextBrush);
-    private readonly Grid rows = new();
-    private readonly RowView fiveHour;
-    private readonly RowView sevenDay;
+    private readonly StackPanel blocks = new();
+    private readonly List<BlockView> blockViews = [];
     private readonly TextBlock tokens = Text(DimTextBrush);
-    private readonly TextBlock footer = Text(DimTextBrush);
     private bool clickThrough;
 
     public OverlayWindow()
@@ -48,26 +46,11 @@ internal sealed class OverlayWindow : Window
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 11.5;
 
-        rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
-        rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(BarWidth + 8) });
-        rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-        rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
-        rows.RowDefinitions.Add(new RowDefinition());
-        rows.RowDefinitions.Add(new RowDefinition());
-        fiveHour = new RowView(rows, 0);
-        sevenDay = new RowView(rows, 1);
-
-        message.Margin = new Thickness(2, 6, 2, 6);
-        message.HorizontalAlignment = HorizontalAlignment.Center;
         tokens.Margin = new Thickness(0, 1, 0, 0);
-        footer.FontSize = 10;
-        footer.HorizontalAlignment = HorizontalAlignment.Right;
 
         var panel = new StackPanel { MinWidth = 204 };
-        panel.Children.Add(message);
-        panel.Children.Add(rows);
+        panel.Children.Add(blocks);
         panel.Children.Add(tokens);
-        panel.Children.Add(footer);
         Content = new Border
         {
             CornerRadius = new CornerRadius(8),
@@ -80,6 +63,12 @@ internal sealed class OverlayWindow : Window
 
         MouseLeftButtonDown += (_, args) =>
         {
+            if (args.ClickCount == 2)
+            {
+                CycleRequested?.Invoke();
+                return;
+            }
+
             if (args.ButtonState == MouseButtonState.Pressed)
             {
                 DragMove();
@@ -100,6 +89,9 @@ internal sealed class OverlayWindow : Window
     /// <summary>Raised on right-click; shows the tray menu.</summary>
     public event Action? MenuRequested;
 
+    /// <summary>Raised on double-click; switches to the next account view.</summary>
+    public event Action? CycleRequested;
+
     public IntPtr Handle => new WindowInteropHelper(this).Handle;
 
     public bool ClickThrough
@@ -112,22 +104,27 @@ internal sealed class OverlayWindow : Window
         }
     }
 
-    public void Render(OverlayState state, string? tokenLine)
+    public void Render(IReadOnlyList<OverlayState> states, string? tokenLine)
     {
-        message.Visibility = state.HasData ? Visibility.Collapsed : Visibility.Visible;
-        message.Text = state.Message ?? "";
-        rows.Visibility = state.HasData ? Visibility.Visible : Visibility.Collapsed;
-        if (state.HasData)
+        while (blockViews.Count < states.Count)
         {
-            fiveHour.Show(state.FiveHour!);
-            sevenDay.Show(state.SevenDay!);
+            var view = new BlockView(spaced: blockViews.Count > 0);
+            blockViews.Add(view);
+            blocks.Children.Add(view.Root);
         }
 
-        rows.Opacity = state.Stale ? 0.45 : 1;
+        for (var index = 0; index < blockViews.Count; index++)
+        {
+            var visible = index < states.Count;
+            blockViews[index].Root.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (visible)
+            {
+                blockViews[index].Show(states[index]);
+            }
+        }
+
         tokens.Visibility = tokenLine is null ? Visibility.Collapsed : Visibility.Visible;
         tokens.Text = tokenLine ?? "";
-        footer.Visibility = state.AgeText is null ? Visibility.Collapsed : Visibility.Visible;
-        footer.Text = state.AgeText ?? "";
     }
 
     private void ApplyClickThrough()
@@ -146,6 +143,62 @@ internal sealed class OverlayWindow : Window
         var brush = new SolidColorBrush(color);
         brush.Freeze();
         return brush;
+    }
+
+    /// <summary>One account: the title, either the waiting message or the two rows, and the age footer.</summary>
+    private sealed class BlockView
+    {
+        private readonly TextBlock title = Text(DimTextBrush);
+        private readonly TextBlock message = Text(TextBrush);
+        private readonly Grid rows = new();
+        private readonly RowView fiveHour;
+        private readonly RowView sevenDay;
+        private readonly TextBlock footer = Text(DimTextBrush);
+
+        public BlockView(bool spaced)
+        {
+            rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+            rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(BarWidth + 8) });
+            rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+            rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
+            rows.RowDefinitions.Add(new RowDefinition());
+            rows.RowDefinitions.Add(new RowDefinition());
+            fiveHour = new RowView(rows, 0);
+            sevenDay = new RowView(rows, 1);
+
+            title.FontSize = 10;
+            title.Margin = new Thickness(0, 0, 0, 1);
+            message.Margin = new Thickness(2, 6, 2, 6);
+            message.HorizontalAlignment = HorizontalAlignment.Center;
+            footer.FontSize = 10;
+            footer.HorizontalAlignment = HorizontalAlignment.Right;
+
+            Root = new StackPanel { Margin = spaced ? new Thickness(0, 6, 0, 0) : new Thickness(0) };
+            Root.Children.Add(title);
+            Root.Children.Add(message);
+            Root.Children.Add(rows);
+            Root.Children.Add(footer);
+        }
+
+        public StackPanel Root { get; }
+
+        public void Show(OverlayState state)
+        {
+            title.Visibility = state.Title is null ? Visibility.Collapsed : Visibility.Visible;
+            title.Text = state.Title ?? "";
+            message.Visibility = state.HasData ? Visibility.Collapsed : Visibility.Visible;
+            message.Text = state.Message ?? "";
+            rows.Visibility = state.HasData ? Visibility.Visible : Visibility.Collapsed;
+            if (state.HasData)
+            {
+                fiveHour.Show(state.FiveHour!);
+                sevenDay.Show(state.SevenDay!);
+            }
+
+            rows.Opacity = state.Stale ? 0.45 : 1;
+            footer.Visibility = state.AgeText is null ? Visibility.Collapsed : Visibility.Visible;
+            footer.Text = state.AgeText ?? "";
+        }
     }
 
     private sealed class RowView
