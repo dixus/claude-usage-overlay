@@ -40,6 +40,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     private OverlayConfig config = new();
     private OverlayWindow window = null!;
     private TrayIcon tray = null!;
+    private FallbackPoller fallback = null!;
     private FileSystemWatcher? watcher;
     private UsageSnapshot? snapshot;
     private DateTimeOffset? cacheWriteTime;
@@ -66,6 +67,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         window.Moved += SavePosition;
         window.MenuRequested += () => tray.ShowMenuAtCursor();
         tray = new TrayIcon(this);
+        fallback = new FallbackPoller(cache, paths.ClaudeCredentialsFile, log, TimeProvider.System, FallbackPoller.DefaultHandler());
 
         var handle = new WindowInteropHelper(window).EnsureHandle();
         HwndSource.FromHwnd(handle)!.AddHook(WindowProc);
@@ -103,6 +105,11 @@ internal sealed class OverlayController(Application application, AppPaths paths)
             }
 
             Refresh();
+            if (config.FallbackEnabled)
+            {
+                // Runs on the thread pool; the cache write comes back through the file watcher.
+                _ = fallback.PollIfDueAsync(snapshot?.FetchedAt);
+            }
         };
         tick.Start();
         log.Write(ActivityLog.Source.Overlay, "started");
@@ -130,7 +137,16 @@ internal sealed class OverlayController(Application application, AppPaths paths)
 
     public void SetAutostart(bool enabled) => Autostart.Set(enabled);
 
-    public void SetFallback(bool enabled) => SaveConfig(config with { FallbackEnabled = enabled });
+    public void SetFallback(bool enabled)
+    {
+        if (enabled)
+        {
+            // Switching it on again also clears a self-disabling after a bad answer.
+            fallback.Reset();
+        }
+
+        SaveConfig(config with { FallbackEnabled = enabled });
+    }
 
     public void SetTokenCounter(bool enabled) => SaveConfig(config with { TokenCounterEnabled = enabled });
 
@@ -170,6 +186,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
             NativeMethods.UnregisterHotKey(window.Handle, HotkeyId);
         }
 
+        fallback?.Dispose();
         tray?.Dispose();
     }
 
