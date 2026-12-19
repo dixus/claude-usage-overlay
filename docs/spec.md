@@ -38,7 +38,7 @@ Die Statusline liefert nur Werte, während eine Claude-Code-Session läuft und d
 
 Eine einzige ausführbare Datei (`claude-usage-overlay.exe`) arbeitet in zwei Modi und tauscht Daten über eine lokale Cache-Datei aus. Stack: .NET 10 (C#) mit WPF für das Fenster und WinForms nur für das Tray-Icon, veröffentlicht als selbstständige Single-File-Exe. Ursprünglich geplant war Rust mit Tauri 2; auf dem Zielrechner fehlen Rust und die MSVC Build Tools, deshalb gilt die vorgesehene Ausweichlösung (Befund in `docs/findings.md`).
 
-1. **Statusline-Modus** (`--statusline`): Claude Code ruft die Exe als `statusLine`-Kommando auf und übergibt JSON per stdin. Die Exe extrahiert `rate_limits`, schreibt die Cache-Datei atomar (Temp-Datei, dann Umbenennen), gibt eine kurze Statuszeile auf stdout aus und beendet sich. Laufzeit unter 50 ms.
+1. **Statusline-Modus** (`--statusline`): Claude Code ruft die Exe als `statusLine`-Kommando auf und übergibt JSON per stdin. Die Exe extrahiert `rate_limits`, schreibt die Cache-Datei atomar (Temp-Datei, dann Umbenennen), gibt eine kurze Statuszeile auf stdout aus und beendet sich. Laufzeit unter 100 ms (ursprünglich 50 ms; der .NET-Prozessstart allein liegt bei rund 80 ms, siehe `docs/findings.md`, Abschnitt 6).
    Eine Payload ohne `rate_limits` lässt die Cache-Datei unverändert, damit ein Session-Start die Werte der vorigen Session nicht löscht.
 2. **Cache-Datei**: `%LOCALAPPDATA%\ClaudeUsageOverlay\usage.json`. Sie ist die einzige Schnittstelle zwischen beiden Modi.
 3. **Overlay-Modus** (Standard ohne Argument): WPF-Fenster, das die Cache-Datei per File-Watcher beobachtet und neu zeichnet. Der Countdown läuft lokal im Sekundentakt, ohne neue Daten zu holen.
@@ -120,7 +120,7 @@ Akzeptanzkriterien:
 
 - [ ] Die Werte im Overlay weichen höchstens 1 Prozentpunkt von `/usage` in Claude Code ab
 - [ ] Nach einer neuen Statusline-Payload aktualisiert sich das Overlay innerhalb von 2 Sekunden
-- [ ] `--statusline` braucht unter 50 ms und gibt bei jedem Fehler trotzdem eine gültige Statuszeile mit Exit-Code 0 zurück
+- [ ] `--statusline` braucht eingeschwungen unter 100 ms und gibt bei jedem Fehler trotzdem eine gültige Statuszeile mit Exit-Code 0 zurück
 - [ ] Eine bestehende Statusline funktioniert nach `--install-statusline` unverändert weiter; `--uninstall-statusline` stellt `settings.json` bytegleich wieder her
 - [ ] Ohne Cache-Datei, mit defekter Cache-Datei und mit fehlendem `rate_limits` stürzt nichts ab
 - [ ] Bei deaktiviertem Fallback öffnet das Programm keine einzige Netzwerkverbindung

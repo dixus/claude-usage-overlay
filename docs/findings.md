@@ -42,6 +42,18 @@ Claude Code führt das `statusLine`-Kommando unter Windows über **Git Bash** au
 - `--install-statusline` schreibt den Pfad der Exe mit Schrägstrichen und in Anführungszeichen, das bestehende Kommando für `--wrap` in einfachen Anführungszeichen (Bash-Quoting).
 - `--wrap` startet das bestehende Kommando ebenfalls über Git Bash (`CLAUDE_CODE_GIT_BASH_PATH`, sonst `bash.exe` neben der Git-Installation), damit es sich exakt wie vorher verhält. `C:\Windows\System32\bash.exe` (WSL) wird bewusst nicht verwendet. Nur wenn keine Git Bash gefunden wird, fällt `--wrap` auf `cmd.exe /c` zurück.
 
+## 6. Startzeit des Statusline-Modus
+
+Gemessen am 19.12.2026 mit dem Release-Build (Self-contained Single-File mit ReadyToRun, 165 MB), Aufruf aus PowerShell mit vollständiger Payload, Median aus 10 bis 20 Läufen.
+
+- Eingeschwungen **rund 80 ms** (Minimum 71 ms), davon etwa 20 ms Prozessstart-Grundkosten (`cmd /c exit`). Ohne Payload rund 55 ms. JIT-Schalter (`TieredPGO`, `TieredCompilation`) ändern nichts; ohne ReadyToRun kommen 100 ms dazu. Reflection-basiertes System.Text.Json kostete 40 ms, deshalb sind alle Serializer source-generiert.
+- Framework-dependent (0,5 MB, braucht die .NET-10-Desktop-Runtime) und Self-contained als Ordner (253 Dateien) sind **nicht schneller**; der Debug-Build liegt bei 94 ms.
+- **Der Virenscanner dominiert.** Auf dem Rechner läuft WithSecure Elements, Defender ist aus. Eine neu erzeugte Exe braucht beim ersten Start 11 bis 12 s und danach eine Zeit lang 450 bis 500 ms pro Start, bis der Scanner sie als bekannt behandelt; erst dann rund 80 ms. Exes unter `%TEMP%` werden bei jedem Start gescannt. Das trifft jede Build-Variante gleich.
+- Git Bash kostet selbst rund 50 ms (`bash -c true`); Claude Code startet das Kommando darüber, die Gesamtlatenz liegt also bei etwa 130 ms.
+- Unter 50 ms wäre nur mit Native AOT erreichbar. Das baut hier nicht (keine MSVC Build Tools, Abschnitt 4), und WPF ist nicht AOT-fähig.
+
+Konsequenz: Das Budget in der Spec ist auf 100 ms angepasst, die Single-File-Exe bleibt.
+
 ## Ergebnis
 
 Beide Quellen liefern Werte für dieses Konto. Die Arbeit geht über Phase 0 hinaus. Die Spec ist in `docs/spec.md` an die Befunde angepasst.
