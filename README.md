@@ -27,7 +27,7 @@ Beim allerersten Start einer frisch gebauten Exe kann der Virenscanner einige Se
 - Fenster: ziehen zum Verschieben, Rechtsklick für das Menü, Doppelklick für das nächste Konto.
 - Es läuft nur eine Instanz: Ein weiterer Start der Exe blendet das laufende Overlay ein und meldet sich mit einer Tray-Benachrichtigung.
 - Hotkey `Strg+Alt+U`: Overlay ein- und ausblenden (in `config.json` änderbar).
-- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Abfrage bei api.anthropic.com, Token-Zähler (heute, noch ohne Funktion), Einstellungen öffnen, Beenden.
+- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Abfrage bei api.anthropic.com, Token-Zähler (7 Tage, Monat), Einstellungen öffnen, Beenden.
 - Balkenfarbe: neutral unter 70 %, gelb ab 70 %, rot ab 90 %. Daten älter als 10 Minuten werden abgedimmt und mit „vor 14 min“ markiert. Ohne Daten steht „Warte auf Claude Code“; ist der Reset-Zeitpunkt überschritten, „zurückgesetzt?“.
 
 ## Konten
@@ -63,6 +63,14 @@ Das Konto wird aus Claude Codes Zustandsdatei `.claude.json` gelesen (nur das Ob
 
 Standardmäßig an, im Tray-Menü abschaltbar; der erste Start weist mit einer Tray-Meldung darauf hin. Das Overlay fragt `https://api.anthropic.com/api/oauth/usage` mit dem Token von Claude Code ab, sobald die Statusline länger als 5 Minuten nichts geliefert hat, also auch zwischen Sessions und im VS-Code-Panel. Das Token wird unmittelbar vor dem Aufruf aus `.credentials.json` gelesen, nie gespeichert und nie erneuert. Höchstens ein Aufruf alle 5 Minuten; bei 429 oder 5xx wartet das Overlay bis zu 30 Minuten, bei einer unverständlichen Antwort schaltet es die Abfrage bis zum Neustart ab. Der Endpoint ist von Anthropic nicht dokumentiert, die Nutzung des Tokens außerhalb von Claude Code nicht ausdrücklich freigegeben.
 
+## Token-Zähler
+
+Standardmäßig aus, im Tray-Menü einschaltbar. Eine dritte Zeile zeigt die Output-Tokens der letzten 7 Tage (heute und die 6 Tage davor) und des laufenden Monats. Zeigt die Maus auf die Zeile, erscheinen heute, 7 Tage, dieser und der vorige Monat mit Output, Input und Cache; bei eingeschalteter Klick-Durchlässigkeit geht das nicht.
+
+- Quelle sind die Logs von Claude Code unter `%USERPROFILE%\.claude\projects`, nur auf diesem Rechner und über alle Konten zusammen. claude.ai und andere Geräte fehlen. Ausgewertet werden nur Zeitpunkt, Modell, Nachrichten-Id und Token-Zahlen, keine Inhalte.
+- Claude Code löscht Logs standardmäßig nach 30 Tagen. Das Overlay speichert deshalb Tagessummen je Modell. Was vor dem ersten Einschalten schon gelöscht war, fehlt; ein betroffener Vormonat trägt ein `*`. Auch wenn der Zähler länger als 30 Tage aus ist, entstehen Lücken.
+- Aus den Token-Zahlen lässt sich die Prozentanzeige nicht nachrechnen.
+
 ## Dateien
 
 `%LOCALAPPDATA%\ClaudeUsageOverlay\`:
@@ -72,6 +80,7 @@ Standardmäßig an, im Tray-Menü abschaltbar; der erste Start weist mit einer T
 | `usage.json` | Stand der aktiven Session |
 | `usage.<organizationUuid>.json` | Letzter Stand je Konto |
 | `config.json` | Einstellungen |
+| `tokens-state.json` | Token-Zähler: Tagessummen je Modell und Lesepositionen der Logdateien. Löschen verwirft den Verlauf, der älter als die Logs ist |
 | `overlay.log` | Nur Zeitstempel, Quelle und Status, nie Payloads oder Token |
 | `settings.backup.json`, `statusline-install.json` | Für `--uninstall-statusline` |
 

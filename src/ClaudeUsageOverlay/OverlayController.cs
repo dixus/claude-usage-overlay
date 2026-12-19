@@ -48,6 +48,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     private OverlayWindow window = null!;
     private TrayIcon tray = null!;
     private FallbackPoller fallback = null!;
+    private TokenCounter tokenCounter = null!;
     private FileSystemWatcher? watcher;
     private RegisteredWaitHandle? showRequestWait;
     private UsageSnapshot? snapshot;
@@ -81,6 +82,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         window.CycleRequested += () => SetAccountView(AccountViews.Next(config.AccountView, KnownAccounts));
         tray = new TrayIcon(this);
         fallback = new FallbackPoller(cache, paths, log, TimeProvider.System, FallbackPoller.DefaultHandler());
+        tokenCounter = new TokenCounter(paths, log, TimeProvider.System, TimeZoneInfo.Local);
 
         var handle = new WindowInteropHelper(window).EnsureHandle();
         HwndSource.FromHwnd(handle)!.AddHook(WindowProc);
@@ -122,6 +124,12 @@ internal sealed class OverlayController(Application application, AppPaths paths)
             {
                 // Runs on the thread pool; the cache write comes back through the file watcher.
                 _ = fallback.PollIfDueAsync(snapshot?.FetchedAt);
+            }
+
+            if (config.TokenCounterEnabled)
+            {
+                // Also on the thread pool; the next tick draws the new totals.
+                _ = tokenCounter.ScanIfDueAsync();
             }
         };
         tick.Start();
@@ -167,7 +175,11 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         SaveConfig(config with { FallbackEnabled = enabled });
     }
 
-    public void SetTokenCounter(bool enabled) => SaveConfig(config with { TokenCounterEnabled = enabled });
+    public void SetTokenCounter(bool enabled)
+    {
+        SaveConfig(config with { TokenCounterEnabled = enabled });
+        Refresh();
+    }
 
     public void SetOpacity(double opacity)
     {
@@ -220,7 +232,8 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     {
         var blocks = AccountViews.Resolve(config, snapshot, accounts);
         var states = DisplayModel.BuildBlocks(blocks, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local);
-        window.Render(states, null);
+        var tokens = config.TokenCounterEnabled ? TokenDisplay.Build(tokenCounter.History, DateOnly.FromDateTime(DateTime.Now)) : null;
+        window.Render(states, tokens);
         tray.Tooltip = DisplayModel.Tooltip(states[0]);
     }
 

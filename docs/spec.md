@@ -11,7 +11,7 @@ Im Umfang:
 - Rahmenloses Always-on-top-Fenster, ca. 220 × 70 px, frei verschiebbar
 - Zwei Balken (Session 5 h, Woche 7 d) mit Prozent und Restzeit bis zum Reset
 - Tray-Icon für Einstellungen, Ein-/Ausblenden und Beenden
-- Optional in einer späteren Phase: Token-Zähler des Tages aus den lokalen Logs
+- Optional zuschaltbar: Token-Zähler für 7 Tage und Monat aus den lokalen Logs
 
 Nicht im Umfang:
 
@@ -99,6 +99,16 @@ Holger arbeitet mit zwei Claude-Organisationen (Firma mit Team-Plan, privat mit 
 - **Beschriftung:** `account_labels[id]` aus `config.json`, sonst der Plan-Name („Ultra“, „Team“), sonst der Organisationsname, sonst die ersten 8 Zeichen der Id.
 - **Umschalten:** Tray-Untermenü „Konto“ (Aktive Session, je Konto, Alle anzeigen) oder Doppelklick auf das Overlay, das der Reihe nach durchschaltet.
 
+## Token-Zähler
+
+Optional (`token_counter_enabled`, Standard aus). Eine dritte Zeile zeigt `Tokens 7 T: 14,0 Mio. · Dez: 36,2 Mio.`, der Tooltip der Zeile heute, 7 Tage, laufenden und vorigen Monat mit Output, Input, Cache geschrieben und Cache gelesen. Die Zeile nennt nur Output: Die Gesamtsumme besteht fast ganz aus gelesenem Cache und sagt wenig aus (Entscheidung 19.12.2026, ersetzt den ursprünglich geplanten Tageszähler).
+
+- **Zeiträume:** Kalendertage in lokaler Zeitzone; „7 Tage“ ist heute plus die 6 Tage davor.
+- **Lesen:** höchstens einmal pro Minute im Hintergrund, je Datei ab der gemerkten Position und nur vollständige Zeilen. Ausgewertet werden `type`, `timestamp`, `message.id`, `message.model` und `message.usage`, nie Inhalte.
+- **Doppelte Zeilen:** Claude Code schreibt eine Nachricht mehrfach, teils mit wachsenden Zahlen. Je Nachrichten-Id zählt der höchste Wert, gemerkt werden die letzten 32 Ids je Datei. Kopien in anderen Dateien werden nicht erkannt (Befund in `docs/findings.md`, Abschnitt 9).
+- **Ablage:** `tokens-state.json` hält Tagessummen je Modell und Lesepositionen in einer Datei, damit beide nach einem Abbruch zusammenpassen. Die Summen bleiben, wenn Claude Code die Logs löscht. Eine defekte Datei wird als `.bad` beiseitegelegt.
+- **Konten:** Die Logs nennen kein Konto; der Zähler summiert über alle.
+
 ## Sicherheit und Risiken
 
 Das OAuth-Token ist gleichwertig mit einem Passwort und verlässt den Rechner nur in Richtung `api.anthropic.com`. Der Statusline-Pfad kommt ganz ohne Token aus.
@@ -127,7 +137,7 @@ Die Umsetzung läuft in fünf Phasen; nach Phase 2 ist das Tool benutzbar. Jede 
 2. **Phase 1, Statusline-Modus:** `--statusline`, `--wrap`, Cache-Datei, `--install-statusline` und `--uninstall-statusline`. Unit-Tests mit aufgezeichneten Statusline-Payloads, auch einer ohne `rate_limits`.
 3. **Phase 2, Overlay:** Fenster, Balken, Countdown, Veraltet-Anzeige, Tray, Hotkey, gespeicherte Position, Autostart.
 4. **Phase 3, Fallback:** OAuth-Poller nach den Sicherheitsregeln, im Tray schaltbar, Tests gegen einen lokalen Mock-Server.
-5. **Phase 4, Token-Zähler (optional):** JSONL-Logs des Tages inkrementell lesen, Summe von Input-, Output- und Cache-Tokens als dritte Zeile; Dateien nur lesen, Inhalte von Nachrichten nicht auswerten.
+5. **Phase 4, Token-Zähler (optional):** umgesetzt am 19.12.2026 wie im Abschnitt „Token-Zähler“ beschrieben; Dateien nur lesen, Inhalte von Nachrichten nicht auswerten.
 
 Ergänzung vom 19.12.2026, nach Phase 3 umgesetzt: der Konto-Umschalter aus dem Abschnitt „Konten“.
 

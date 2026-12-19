@@ -18,3 +18,7 @@ internal sealed partial class CacheJsonContext : JsonSerializerContext;
     AllowTrailingCommas = true)]
 [JsonSerializable(typeof(OverlayConfig))]
 internal sealed partial class ConfigJsonContext : JsonSerializerContext;
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+[JsonSerializable(typeof(TokenState))]
+internal sealed partial class TokenJsonContext : JsonSerializerContext;

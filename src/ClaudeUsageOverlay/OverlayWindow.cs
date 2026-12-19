@@ -26,6 +26,7 @@ internal sealed class OverlayWindow : Window
     private readonly StackPanel blocks = new();
     private readonly List<BlockView> blockViews = [];
     private readonly TextBlock tokens = Text(DimTextBrush);
+    private TokenDisplay? tokenDisplay;
     private bool clickThrough;
 
     public OverlayWindow()
@@ -46,7 +47,21 @@ internal sealed class OverlayWindow : Window
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 11.5;
 
-        tokens.Margin = new Thickness(0, 1, 0, 0);
+        tokens.Margin = new Thickness(0, 3, 0, 0);
+        tokens.FontSize = 10;
+        // Filled on opening, so the per-second redraw does not touch an open tooltip.
+        tokens.ToolTip = "";
+        tokens.ToolTipOpening += (_, args) =>
+        {
+            if (tokenDisplay is { Rows.Count: > 0 } display)
+            {
+                tokens.ToolTip = TokenTable(display);
+            }
+            else
+            {
+                args.Handled = true;
+            }
+        };
 
         var panel = new StackPanel { MinWidth = 204 };
         panel.Children.Add(blocks);
@@ -104,7 +119,7 @@ internal sealed class OverlayWindow : Window
         }
     }
 
-    public void Render(IReadOnlyList<OverlayState> states, string? tokenLine)
+    public void Render(IReadOnlyList<OverlayState> states, TokenDisplay? tokenInfo)
     {
         while (blockViews.Count < states.Count)
         {
@@ -123,8 +138,47 @@ internal sealed class OverlayWindow : Window
             }
         }
 
-        tokens.Visibility = tokenLine is null ? Visibility.Collapsed : Visibility.Visible;
-        tokens.Text = tokenLine ?? "";
+        tokenDisplay = tokenInfo;
+        tokens.Visibility = tokenInfo is null ? Visibility.Collapsed : Visibility.Visible;
+        tokens.Text = tokenInfo?.Line ?? "";
+    }
+
+    private static StackPanel TokenTable(TokenDisplay display)
+    {
+        var grid = new Grid();
+        var rows = display.Rows.Prepend(new TokenRow("", "Output", "Input", "Cache geschr.", "Cache gelesen"));
+        foreach (var row in rows)
+        {
+            var index = grid.RowDefinitions.Count;
+            grid.RowDefinitions.Add(new RowDefinition());
+            string[] cells = [row.Label, row.Output, row.Input, row.CacheWrite, row.CacheRead];
+            for (var column = 0; column < cells.Length; column++)
+            {
+                if (index == 0)
+                {
+                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                }
+
+                var cell = new TextBlock
+                {
+                    Text = cells[column],
+                    TextAlignment = column == 0 ? TextAlignment.Left : TextAlignment.Right,
+                    Margin = new Thickness(column == 0 ? 0 : 14, 1, 0, 1),
+                };
+                Grid.SetRow(cell, index);
+                Grid.SetColumn(cell, column);
+                grid.Children.Add(cell);
+            }
+        }
+
+        var panel = new StackPanel();
+        panel.Children.Add(grid);
+        if (display.Note is not null)
+        {
+            panel.Children.Add(new TextBlock { Text = display.Note, Margin = new Thickness(0, 4, 0, 0) });
+        }
+
+        return panel;
     }
 
     private void ApplyClickThrough()

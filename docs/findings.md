@@ -74,6 +74,15 @@ Gemessen am 19.12.2026, Release-Build, 15 bis 25 s nach dem Start, Werte aus `Pr
 - Mit `RenderOptions.ProcessRenderMode = SoftwareOnly` (gesetzt vor dem Erzeugen der `Application`): **107 MB Working Set, 55 MB Private Bytes, 17 Threads**; nach 85 s 111/57 MB. Das Bild ist pixelgleich, der Inhalt sind ein paar Balken, die sich höchstens einmal pro Sekunde ändern.
 - Der Rest des Working Sets sind überwiegend geteilte Seiten der Framework-DLLs (CoreLib 15 MB, PresentationFramework 15 MB, System.Windows.Forms 13 MB für das Tray-Icon). Das Ziel „unter 80 MB“ ist damit für die Private Bytes erreicht, nicht für den Working Set.
 
+## 9. Token-Zahlen in den lokalen Logs
+
+Geprüft am 19.12.2026 an 1.228 Dateien (4,5 GB) unter `~/.claude/projects`, einschließlich der Subagent-Dateien in Unterordnern.
+
+- Antworten stehen als Zeilen mit `type: "assistant"`, `timestamp` (UTC) und `message.{id, model, usage}`; gezählt werden `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`. Konto oder Organisation kommen nicht vor.
+- **Eine Nachricht steht im Schnitt auf zwei Zeilen** (159.704 Zeilen, rund 77.700 Ids), höchstens 97 Zeilen auseinander. Bei 214 Ids wuchsen die Zahlen von Zeile zu Zeile, nie fielen sie. 15 Ids kamen in mehreren Dateien vor (0,02 %), das vernachlässigt der Zähler.
+- `cleanupPeriodDays` ist nicht gesetzt, es gilt der Standard von 30 Tagen; einzelne Einträge reichen trotzdem bis September zurück.
+- Der erste Scan brauchte im Release-Build 3,8 s (Dateien bereits im Dateicache des Systems), weitere rund 0,1 s. `tokens-state.json` war 435 KB groß, der Testprozess blieb bei 28 MB Private Bytes. Die Monatssummen stimmen bis auf die Kopien aus mehreren Dateien mit einer unabhängigen Gegenrechnung in Python überein.
+
 ## Ergebnis
 
 Beide Quellen liefern Werte für dieses Konto. Die Arbeit geht über Phase 0 hinaus. Die Spec ist in `docs/spec.md` an die Befunde angepasst.
