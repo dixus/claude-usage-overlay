@@ -16,6 +16,7 @@ public sealed class ActivityLog(string path, TimeProvider clock)
         Overlay,
         OAuth,
         Tokens,
+        Activity,
     }
 
     public void Write(Source source, string status)

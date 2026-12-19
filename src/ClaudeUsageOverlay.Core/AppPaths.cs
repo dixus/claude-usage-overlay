@@ -21,10 +21,12 @@ public sealed class AppPaths(string dataDirectory, string claudeDirectory, strin
     public string InstallStateFile => Path.Combine(DataDirectory, "statusline-install.json");
     public string SettingsBackupFile => Path.Combine(DataDirectory, "settings.backup.json");
     public string TokenStateFile => Path.Combine(DataDirectory, "tokens-state.json");
+    public string ActivityFile => Path.Combine(DataDirectory, "activity.json");
 
     public string ClaudeSettingsFile => Path.Combine(ClaudeDirectory, "settings.json");
     public string ClaudeCredentialsFile => Path.Combine(ClaudeDirectory, ".credentials.json");
     public string ClaudeProjectsDirectory => Path.Combine(ClaudeDirectory, "projects");
+    public string ClaudeSessionsDirectory => Path.Combine(ClaudeDirectory, "sessions");
 
     public static AppPaths FromEnvironment()
     {

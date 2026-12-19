@@ -22,3 +22,7 @@ internal sealed partial class ConfigJsonContext : JsonSerializerContext;
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(TokenState))]
 internal sealed partial class TokenJsonContext : JsonSerializerContext;
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+[JsonSerializable(typeof(List<ActivityPeak>))]
+internal sealed partial class ActivityJsonContext : JsonSerializerContext;

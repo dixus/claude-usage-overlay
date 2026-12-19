@@ -13,6 +13,7 @@ internal interface ITrayActions
     bool AutostartEnabled { get; }
     bool FallbackEnabled { get; }
     bool TokenCounterEnabled { get; }
+    bool ActivityEnabled { get; }
     double Opacity { get; }
     IReadOnlyList<(string Id, string Label)> KnownAccounts { get; }
     string AccountView { get; }
@@ -22,6 +23,7 @@ internal interface ITrayActions
     void SetAutostart(bool enabled);
     void SetFallback(bool enabled);
     void SetTokenCounter(bool enabled);
+    void SetActivity(bool enabled);
     void SetOpacity(double opacity);
     void SetAccountView(string view);
     void OpenSettings();
@@ -57,6 +59,10 @@ internal sealed class TrayIcon : IDisposable
         {
             ToolTipText = "Zählt die Output-Tokens aus den lokalen Claude-Code-Logs dieses Rechners, über alle Konten. Details beim Zeigen auf die Zeile.",
         };
+        var activity = new Forms.ToolStripMenuItem("Aktivität (Sitzungen, Subagents)", null, (_, _) => actions.SetActivity(!actions.ActivityEnabled))
+        {
+            ToolTipText = "Zeigt, wie viele Claude-Code-Sitzungen und Subagents auf diesem Rechner gerade arbeiten, mit Diagramm der letzten 3 Stunden.",
+        };
         menu.Items.AddRange([
             toggle,
             clickThrough,
@@ -66,6 +72,7 @@ internal sealed class TrayIcon : IDisposable
             autostart,
             fallback,
             tokens,
+            activity,
             new Forms.ToolStripSeparator(),
             new Forms.ToolStripMenuItem("Einstellungen öffnen", null, (_, _) => actions.OpenSettings()),
             new Forms.ToolStripMenuItem("Beenden", null, (_, _) => actions.Exit()),
@@ -77,6 +84,7 @@ internal sealed class TrayIcon : IDisposable
             autostart.Checked = actions.AutostartEnabled;
             fallback.Checked = actions.FallbackEnabled;
             tokens.Checked = actions.TokenCounterEnabled;
+            activity.Checked = actions.ActivityEnabled;
             foreach (Forms.ToolStripMenuItem item in opacity.DropDownItems)
             {
                 item.Checked = Math.Abs((int)item.Tag! - actions.Opacity * 100) < 0.5;

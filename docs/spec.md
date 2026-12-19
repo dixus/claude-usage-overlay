@@ -12,6 +12,7 @@ Im Umfang:
 - Zwei Balken (Session 5 h, Woche 7 d) mit Prozent und Restzeit bis zum Reset
 - Tray-Icon für Einstellungen, Ein-/Ausblenden und Beenden
 - Optional zuschaltbar: Token-Zähler für 7 Tage und Monat aus den lokalen Logs
+- Optional zuschaltbar: laufende Sitzungen und Subagents mit Diagramm der letzten 3 Stunden
 
 Nicht im Umfang:
 
@@ -108,6 +109,17 @@ Optional (`token_counter_enabled`, Standard aus). Eine dritte Zeile zeigt `Token
 - **Doppelte Zeilen:** Claude Code schreibt eine Nachricht mehrfach, teils mit wachsenden Zahlen. Je Nachrichten-Id zählt der höchste Wert, gemerkt werden die letzten 32 Ids je Datei. Kopien in anderen Dateien werden nicht erkannt (Befund in `docs/findings.md`, Abschnitt 9).
 - **Ablage:** `tokens-state.json` hält Tagessummen je Modell und Lesepositionen in einer Datei, damit beide nach einem Abbruch zusammenpassen. Die Summen bleiben, wenn Claude Code die Logs löscht. Eine defekte Datei wird als `.bad` beiseitegelegt.
 - **Konten:** Die Logs nennen kein Konto; der Zähler summiert über alle.
+
+## Aktivität
+
+Optional (`activity_enabled`, Standard aus; ergänzt am 19.12.2026). Eine Zeile nennt die arbeitenden Sitzungen und laufenden Subagents und ist zugleich die Legende des gestapelten Balkendiagramms darunter.
+
+- **Sitzungen:** `~/.claude/sessions/<pid>.json` mit `status: "busy"`, deren Prozess lebt und dieselbe Startzeit hat. Wartende Sitzungen zählen nicht.
+- **Subagents:** `agent-*.meta.json` unter `projects/*/<sessionId>/subagents` ohne `finished: true`, jünger als der Sitzungsprozess und mit einem Lebenszeichen in den letzten 30 Minuten (abgebrochene Subagents werden nie als beendet markiert).
+- **Diagramm:** 3 Stunden in 36 Balken zu 5 Minuten, je Balken der Moment mit den meisten Agents. Nicht aufgezeichnete Zeit bleibt ohne Grundlinie. Die Skala reicht mindestens bis 4.
+- **Tooltip:** über den Zahlen die arbeitenden Projekte (Ordnername, Dauer, Subagents), über dem Diagramm die Werte des Balkens.
+- **Abfrage und Ablage:** alle 5 Sekunden im Hintergrund; `activity.json` enthält nur Zeitpunkte und Anzahlen. Die `.key`-Dateien neben den Sitzungen werden nie gelesen.
+- **Risiko:** Beide Formate sind undokumentiert. Fehlen Felder, zeigt das Widget 0 statt eines Fehlers.
 
 ## Sicherheit und Risiken
 

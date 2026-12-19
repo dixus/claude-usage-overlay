@@ -83,6 +83,14 @@ Geprüft am 19.12.2026 an 1.228 Dateien (4,5 GB) unter `~/.claude/projects`, ein
 - `cleanupPeriodDays` ist nicht gesetzt, es gilt der Standard von 30 Tagen; einzelne Einträge reichen trotzdem bis September zurück.
 - Der erste Scan brauchte im Release-Build 3,8 s (Dateien bereits im Dateicache des Systems), weitere rund 0,1 s. `tokens-state.json` war 435 KB groß, der Testprozess blieb bei 28 MB Private Bytes. Die Monatssummen stimmen bis auf die Kopien aus mehreren Dateien mit einer unabhängigen Gegenrechnung in Python überein.
 
+## 10. Laufende Sitzungen und Subagents
+
+Geprüft am 19.12.2026 mit Claude Code 2.1.352 (VS-Code-Erweiterung, zehn offene Sitzungen).
+
+- `~/.claude/sessions/<pid>.json` enthält unter anderem `pid`, `procStart` (Startzeit des Prozesses als FILETIME, stimmte bei allen zehn exakt), `sessionId`, `cwd`, `startedAt`, `status` und `statusUpdatedAt`. Beobachtet wurden nur `busy` und `idle`; alle `busy`-Sitzungen arbeiteten laut Log wirklich, auch wenn der letzte Wechsel 47 Minuten zurücklag. Die `.key`-Dateien daneben sind tabu.
+- `agent-<id>.meta.json` neben dem Log eines Subagents bekommt beim Ende `finished: true`. Von 1.058 Dateien fehlte es bei 52, alle mindestens acht Tage alt, also abgebrochene Läufe. Gegenprobe: Ein gestarteter Test-Subagent wurde sofort in der richtigen Sitzung gezählt.
+- Eine Abfrage kostet rund 20 ms CPU, alle 5 Sekunden also etwa 0,4 % eines Kerns.
+
 ## Ergebnis
 
 Beide Quellen liefern Werte für dieses Konto. Die Arbeit geht über Phase 0 hinaus. Die Spec ist in `docs/spec.md` an die Befunde angepasst.

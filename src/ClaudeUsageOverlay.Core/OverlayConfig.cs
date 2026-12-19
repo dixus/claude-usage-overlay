@@ -45,6 +45,9 @@ public sealed record OverlayConfig
     /// <summary>Third line with the tokens of 7 days and the month from the local Claude Code logs; off by default.</summary>
     public bool TokenCounterEnabled { get; set; }
 
+    /// <summary>Running sessions and subagents with a chart of the last hours; off by default.</summary>
+    public bool ActivityEnabled { get; set; }
+
     /// <summary>Which account the overlay shows: <see cref="AccountViews.Active"/>, <see cref="AccountViews.All"/> or an account id.</summary>
     public string AccountView { get; set; } = AccountViews.Active;
 
@@ -81,6 +84,7 @@ public sealed record OverlayConfig
         && StaleAfterMinutes == other.StaleAfterMinutes
         && FallbackEnabled == other.FallbackEnabled
         && TokenCounterEnabled == other.TokenCounterEnabled
+        && ActivityEnabled == other.ActivityEnabled
         && AccountView == other.AccountView
         && Position == other.Position
         && AccountLabels.Count == other.AccountLabels.Count

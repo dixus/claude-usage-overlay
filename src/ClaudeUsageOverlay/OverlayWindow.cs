@@ -9,7 +9,7 @@ namespace ClaudeUsageOverlay;
 
 /// <summary>
 /// The borderless, transparent, always-on-top window: one block per account (title, the 5h and 7d
-/// rows, an age footer) and an optional token line. It only draws <see cref="OverlayState"/>s; the
+/// rows, an age footer), an optional token line and an optional activity chart. It only draws <see cref="OverlayState"/>s; the
 /// rules live in <see cref="DisplayModel"/> and <see cref="AccountViews"/>.
 /// </summary>
 internal sealed class OverlayWindow : Window
@@ -27,6 +27,12 @@ internal sealed class OverlayWindow : Window
     private readonly List<BlockView> blockViews = [];
     private readonly TextBlock tokens = Text(DimTextBrush);
     private TokenDisplay? tokenDisplay;
+    private readonly DockPanel activityPanel = new() { Margin = new Thickness(0, 4, 0, 1), Background = Brushes.Transparent, ToolTip = "" };
+    private readonly TextBlock activeSessions = Text(TextBrush);
+    private readonly TextBlock activeSubagents = Text(TextBrush);
+    private readonly TextBlock activityPeak = Text(DimTextBrush);
+    private readonly ActivityChart activityChart = new() { Height = 24, Margin = new Thickness(0, 3, 0, 0) };
+    private ActivityDisplay? activityDisplay;
     private bool clickThrough;
 
     public OverlayWindow()
@@ -66,6 +72,8 @@ internal sealed class OverlayWindow : Window
         var panel = new StackPanel { MinWidth = 204 };
         panel.Children.Add(blocks);
         panel.Children.Add(tokens);
+        BuildActivityPanel();
+        panel.Children.Add(activityPanel);
         Content = new Border
         {
             CornerRadius = new CornerRadius(8),
@@ -119,7 +127,7 @@ internal sealed class OverlayWindow : Window
         }
     }
 
-    public void Render(IReadOnlyList<OverlayState> states, TokenDisplay? tokenInfo)
+    public void Render(IReadOnlyList<OverlayState> states, TokenDisplay? tokenInfo, ActivityDisplay? activity)
     {
         while (blockViews.Count < states.Count)
         {
@@ -141,6 +149,45 @@ internal sealed class OverlayWindow : Window
         tokenDisplay = tokenInfo;
         tokens.Visibility = tokenInfo is null ? Visibility.Collapsed : Visibility.Visible;
         tokens.Text = tokenInfo?.Line ?? "";
+
+        activityDisplay = activity;
+        activityPanel.Visibility = activity is null ? Visibility.Collapsed : Visibility.Visible;
+        if (activity is not null)
+        {
+            activeSessions.Text = activity.Sessions;
+            activeSubagents.Text = activity.Subagents;
+            activityPeak.Text = activity.Peak;
+            activityChart.Show(activity);
+        }
+    }
+
+    /// <summary>The counts double as the legend of the chart below them.</summary>
+    private void BuildActivityPanel()
+    {
+        var counts = new StackPanel { Orientation = Orientation.Horizontal };
+        counts.Children.Add(Swatch(ActivityChart.SessionBrush));
+        counts.Children.Add(activeSessions);
+        counts.Children.Add(Swatch(ActivityChart.SubagentBrush));
+        counts.Children.Add(activeSubagents);
+        activeSessions.Margin = new Thickness(0, 0, 8, 0);
+        activeSessions.FontSize = activeSubagents.FontSize = activityPeak.FontSize = 10;
+        activityPeak.HorizontalAlignment = HorizontalAlignment.Right;
+
+        var header = new DockPanel();
+        DockPanel.SetDock(counts, Dock.Left);
+        header.Children.Add(counts);
+        header.Children.Add(activityPeak);
+        DockPanel.SetDock(header, Dock.Top);
+        activityPanel.Children.Add(header);
+        activityPanel.Children.Add(activityChart);
+        activityPanel.ToolTipOpening += (_, _) =>
+        {
+            // Over the chart the tooltip names the bar, over the counts the working projects.
+            var bar = activityChart.IsMouseOver ? activityChart.BarAt(Mouse.GetPosition(activityChart).X) : null;
+            activityPanel.ToolTip = bar?.Description ?? string.Join(Environment.NewLine, activityDisplay?.Details ?? []);
+        };
+
+        static Border Swatch(Brush brush) => new() { Width = 7, Height = 7, CornerRadius = new CornerRadius(2), Background = brush, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
     }
 
     private static StackPanel TokenTable(TokenDisplay display)

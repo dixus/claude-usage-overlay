@@ -49,6 +49,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     private TrayIcon tray = null!;
     private FallbackPoller fallback = null!;
     private TokenCounter tokenCounter = null!;
+    private ActivityTracker activityTracker = null!;
     private FileSystemWatcher? watcher;
     private RegisteredWaitHandle? showRequestWait;
     private UsageSnapshot? snapshot;
@@ -62,6 +63,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     public bool AutostartEnabled => Autostart.IsEnabled;
     public bool FallbackEnabled => config.FallbackEnabled;
     public bool TokenCounterEnabled => config.TokenCounterEnabled;
+    public bool ActivityEnabled => config.ActivityEnabled;
     public double Opacity => config.Opacity;
     public IReadOnlyList<(string Id, string Label)> KnownAccounts => AccountViews.Known(config, accounts);
     public string AccountView => config.AccountView;
@@ -83,6 +85,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         tray = new TrayIcon(this);
         fallback = new FallbackPoller(cache, paths, log, TimeProvider.System, FallbackPoller.DefaultHandler());
         tokenCounter = new TokenCounter(paths, log, TimeProvider.System, TimeZoneInfo.Local);
+        activityTracker = new ActivityTracker(paths, log, TimeProvider.System, ActivityTracker.ProcessStart);
 
         var handle = new WindowInteropHelper(window).EnsureHandle();
         HwndSource.FromHwnd(handle)!.AddHook(WindowProc);
@@ -131,6 +134,11 @@ internal sealed class OverlayController(Application application, AppPaths paths)
                 // Also on the thread pool; the next tick draws the new totals.
                 _ = tokenCounter.ScanIfDueAsync();
             }
+
+            if (config.ActivityEnabled)
+            {
+                _ = activityTracker.PollIfDueAsync();
+            }
         };
         tick.Start();
         showRequestWait = ThreadPool.RegisterWaitForSingleObject(showRequest, (_, _) => application.Dispatcher.BeginInvoke(OnShowRequested), null, Timeout.Infinite, false);
@@ -178,6 +186,12 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     public void SetTokenCounter(bool enabled)
     {
         SaveConfig(config with { TokenCounterEnabled = enabled });
+        Refresh();
+    }
+
+    public void SetActivity(bool enabled)
+    {
+        SaveConfig(config with { ActivityEnabled = enabled });
         Refresh();
     }
 
@@ -233,7 +247,8 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         var blocks = AccountViews.Resolve(config, snapshot, accounts);
         var states = DisplayModel.BuildBlocks(blocks, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local);
         var tokens = config.TokenCounterEnabled ? TokenDisplay.Build(tokenCounter.History, DateOnly.FromDateTime(DateTime.Now)) : null;
-        window.Render(states, tokens);
+        var activity = config.ActivityEnabled ? ActivityDisplay.Build(activityTracker.State, TimeProvider.System.GetUtcNow(), TimeZoneInfo.Local) : null;
+        window.Render(states, tokens, activity);
         tray.Tooltip = DisplayModel.Tooltip(states[0]);
     }
 
