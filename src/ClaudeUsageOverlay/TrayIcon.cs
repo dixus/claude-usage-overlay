@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using ClaudeUsageOverlay.Core;
@@ -75,6 +76,7 @@ internal sealed class TrayIcon : IDisposable
             activity,
             new Forms.ToolStripSeparator(),
             new Forms.ToolStripMenuItem("Einstellungen öffnen", null, (_, _) => actions.OpenSettings()),
+            AboutMenu(),
             new Forms.ToolStripMenuItem("Beenden", null, (_, _) => actions.Exit()),
         ]);
         menu.Opening += (_, _) =>
@@ -135,6 +137,30 @@ internal sealed class TrayIcon : IDisposable
 
     private Forms.ToolStripMenuItem ViewItem(string text, string view) =>
         new(text, null, (_, _) => actions.SetAccountView(view)) { Checked = actions.AccountView == view };
+
+    /// <summary>Version, author and links; each link opens the default browser.</summary>
+    private static Forms.ToolStripMenuItem AboutMenu()
+    {
+        var version = typeof(TrayIcon).Assembly.GetName().Version ?? new Version(0, 0, 0);
+        var about = new Forms.ToolStripMenuItem("Über");
+        about.DropDownItems.Add(new Forms.ToolStripMenuItem($"Claude Usage Overlay {version.Major}.{version.Minor}.{version.Build}") { Enabled = false });
+        about.DropDownItems.Add(new Forms.ToolStripSeparator());
+        foreach (var (text, url) in AboutLinks)
+        {
+            about.DropDownItems.Add(new Forms.ToolStripMenuItem(text, null, (_, _) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })));
+        }
+
+        return about;
+    }
+
+    private static readonly (string Text, string Url)[] AboutLinks =
+    [
+        ("Von Holger Kreißl", "https://bilanzdeszufalls.de/autor.html"),
+        ("Buch: Die Bilanz des Zufalls", "https://bilanzdeszufalls.de/"),
+        ("LinkedIn", "https://www.linkedin.com/in/kreissl/"),
+        ("Instagram", "https://www.instagram.com/_dixus"),
+        ("Quellcode auf GitHub", "https://github.com/dixus/claude-usage-overlay"),
+    ];
 
     /// <summary>Balloon notification from the tray icon.</summary>
     public void Notify(string text) => icon.ShowBalloonTip(5000, "Claude Usage Overlay", text, Forms.ToolTipIcon.Info);

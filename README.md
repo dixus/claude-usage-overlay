@@ -29,7 +29,7 @@ Beim allerersten Start einer frisch gebauten Exe kann der Virenscanner einige Se
 - Fenster: ziehen zum Verschieben, Rechtsklick für das Menü, Doppelklick für das nächste Konto.
 - Es läuft nur eine Instanz: Ein weiterer Start der Exe blendet das laufende Overlay ein und meldet sich mit einer Tray-Benachrichtigung.
 - Hotkey `Strg+Alt+U`: Overlay ein- und ausblenden (in `config.json` änderbar).
-- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Abfrage bei api.anthropic.com, Token-Zähler (7 Tage, Monat), Aktivität (Sitzungen, Subagents), Einstellungen öffnen, Beenden.
+- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Abfrage bei api.anthropic.com, Token-Zähler (7 Tage, Monat), Aktivität (Sitzungen, Subagents), Einstellungen öffnen, Über (Version, Autor, Buch, Quellcode; öffnet den Browser), Beenden.
 - Balkenfarbe: neutral unter 70 %, gelb ab 70 %, rot ab 90 %. Daten älter als 10 Minuten werden abgedimmt und mit „vor 14 min“ markiert. Ohne Daten steht „Warte auf Claude Code“; ist der Reset-Zeitpunkt überschritten, „zurückgesetzt?“.
 - Prognose: Das Overlay merkt sich das Tempo der letzten halben Stunde. Reicht das 5-Stunden-Fenster bei gleichem Tempo nicht bis zum Reset, wird die Restzeit rot; der Tooltip darauf nennt, wann es aufgebraucht wäre. Die Prognose braucht mindestens zwei Messpunkte im Abstand von 10 Minuten.
 
