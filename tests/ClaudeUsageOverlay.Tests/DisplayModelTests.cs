@@ -22,6 +22,41 @@ public class DisplayModelTests
     }
 
     [Fact]
+    public void Forecast_BeforeReset_MarksTheCountdownAndExplains()
+    {
+        var state = DisplayModel.Build(
+            Snapshot(new UsageWindow(72, Now.AddMinutes(117)), null), Now, new OverlayConfig(), Berlin,
+            fiveHourExhaustsAt: Now.AddMinutes(80));
+
+        Assert.True(state.FiveHour!.RunsOut);
+        Assert.Equal("Bei gleichem Tempo in 1h 20m aufgebraucht, Reset erst in 1h 57m", state.FiveHour.Forecast);
+        Assert.Equal("1h 57m", state.FiveHour.Detail);
+    }
+
+    [Fact]
+    public void Forecast_AfterReset_OnlyExplains()
+    {
+        var state = DisplayModel.Build(
+            Snapshot(new UsageWindow(42, Now.AddMinutes(155)), null), Now, new OverlayConfig(), Berlin,
+            fiveHourExhaustsAt: Now.AddMinutes(200));
+
+        Assert.False(state.FiveHour!.RunsOut);
+        Assert.Equal("Bei gleichem Tempo reicht es bis zum Reset in 2h 35m (aufgebraucht wäre es in 3h 20m)", state.FiveHour.Forecast);
+    }
+
+    [Fact]
+    public void BuildBlocks_AsksTheProjectionPerSnapshot()
+    {
+        var snapshot = Snapshot(new UsageWindow(72, Now.AddMinutes(117)), null);
+        var blocks = new[] { new AccountBlock("A", snapshot), new AccountBlock("B", null) };
+
+        var states = DisplayModel.BuildBlocks(blocks, Now, new OverlayConfig(), Berlin, s => ReferenceEquals(s, snapshot) ? Now.AddMinutes(30) : null);
+
+        Assert.True(states[0].FiveHour!.RunsOut);
+        Assert.False(states[1].HasData);
+    }
+
+    [Fact]
     public void FreshSnapshot_ShowsCountdownAndWeekday()
     {
         var state = DisplayModel.Build(

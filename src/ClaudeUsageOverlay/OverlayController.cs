@@ -54,6 +54,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     private RegisteredWaitHandle? showRequestWait;
     private UsageSnapshot? snapshot;
     private IReadOnlyList<UsageSnapshot> accounts = [];
+    private readonly Dictionary<string, UsageTrend> trends = new();
     private DateTimeOffset? cacheWriteTime;
     private bool hotkeyRegistered;
     private string? registeredHotkey;
@@ -245,7 +246,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     private void Refresh()
     {
         var blocks = AccountViews.Resolve(config, snapshot, accounts);
-        var states = DisplayModel.BuildBlocks(blocks, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local);
+        var states = DisplayModel.BuildBlocks(blocks, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local, s => trends.TryGetValue(TrendKey(s), out var trend) ? trend.ExhaustsAt() : null);
         var tokens = config.TokenCounterEnabled ? TokenDisplay.Build(tokenCounter.History, DateOnly.FromDateTime(DateTime.Now)) : null;
         var activity = config.ActivityEnabled ? ActivityDisplay.Build(activityTracker.State, TimeProvider.System.GetUtcNow(), TimeZoneInfo.Local) : null;
         window.Render(states, tokens, activity);
@@ -258,7 +259,19 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         snapshot = cache.TryRead();
         // The per-account copies are written in the same breath as usage.json, so its write time covers both.
         accounts = cache.ReadAccounts();
+        foreach (var sample in accounts.Prepend(snapshot).OfType<UsageSnapshot>())
+        {
+            // The same snapshot may arrive twice (usage.json and its account copy); Record ignores repeats.
+            if (!trends.TryGetValue(TrendKey(sample), out var trend))
+            {
+                trends[TrendKey(sample)] = trend = new UsageTrend();
+            }
+
+            trend.Record(sample.FetchedAt, sample.FiveHour);
+        }
     }
+
+    private static string TrendKey(UsageSnapshot snapshot) => snapshot.Account?.Id ?? "";
 
     private void ReloadConfig()
     {

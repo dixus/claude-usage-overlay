@@ -326,6 +326,12 @@ internal sealed class OverlayWindow : Window
             label.Text = model.Label;
             percent.Text = model.PercentText;
             detail.Text = model.Detail;
+            detail.Foreground = model.RunsOut ? CriticalBrush : DimTextBrush;
+            if (!Equals(detail.ToolTip, model.Forecast))
+            {
+                detail.ToolTip = model.Forecast;
+            }
+
             fill.Visibility = model.Percent is null ? Visibility.Collapsed : Visibility.Visible;
             fill.Width = BarWidth * Math.Clamp(model.Percent ?? 0, 0, 100) / 100;
             fill.Background = model.Level switch

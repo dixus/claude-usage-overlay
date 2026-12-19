@@ -86,6 +86,8 @@ Fenster:
 - Globaler Hotkey zum Ein-/Ausblenden, Standard `Strg+Alt+U`
 - Bleibt auf High-DPI- und Mehrmonitor-Setups scharf und an Ort und Stelle
 
+Prognose (ergänzt 19.12.2026): Aus den Messpunkten der letzten 30 Minuten (mindestens 10 Minuten Abstand, je Konto, nur im Speicher) rechnet das Overlay hoch, wann das 5-Stunden-Fenster bei gleichem Tempo 100 % erreicht. Liegt dieser Zeitpunkt vor dem Reset, wird die Restzeit rot, und ein Tooltip nennt beide Zeiten. Ein neuer Reset-Zeitpunkt, ein Rückgang des Prozentwerts oder ein inaktives Fenster verwerfen die Messpunkte. Für das 7-Tage-Fenster gibt es keine Prognose: Das Tempo einer halben Stunde sagt über Tage nichts.
+
 Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto (siehe „Konten“), Autostart mit Windows, Fallback an/aus, Einstellungen öffnen, Beenden.
 
 Konfiguration liegt als `config.json` neben der Cache-Datei. Ein Befehl `--install-statusline` trägt das Kommando in `%USERPROFILE%\.claude\settings.json` ein, sichert die Datei vorher und wickelt eine vorhandene Statusline automatisch über `--wrap` ein. `--uninstall-statusline` stellt den vorherigen Zustand wieder her.
