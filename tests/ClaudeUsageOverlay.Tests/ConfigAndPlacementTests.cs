@@ -30,6 +30,19 @@ public class OverlayConfigTests
     }
 
     [Fact]
+    public void PartialFile_KeepsDefaultsForMissingValues()
+    {
+        using var directories = new TempDirectories();
+        File.WriteAllText(directories.Paths.ConfigFile, "{\"opacity\": 0.8}");
+
+        var config = OverlayConfig.Load(directories.Paths.ConfigFile);
+
+        Assert.Equal(new OverlayConfig { Opacity = 0.8 }, config);
+        Assert.True(config.Visible);
+        Assert.Equal(70, config.WarningThreshold);
+    }
+
+    [Fact]
     public void SavedConfig_RoundTrips()
     {
         using var directories = new TempDirectories();

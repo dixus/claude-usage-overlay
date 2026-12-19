@@ -14,37 +14,41 @@ public sealed record OverlayConfig
 {
     public const double MinimumOpacity = 0.4;
 
+    // Plain setters on purpose: with init-only properties the JSON source generator builds the object through
+    // an initializer and replaces every value missing from the file with default(T), which hid the overlay
+    // for any partial config.json.
+
     /// <summary>Bars turn yellow from this percentage.</summary>
-    public double WarningThreshold { get; init; } = 70;
+    public double WarningThreshold { get; set; } = 70;
 
     /// <summary>Bars turn red from this percentage.</summary>
-    public double CriticalThreshold { get; init; } = 90;
+    public double CriticalThreshold { get; set; } = 90;
 
     /// <summary>Window opacity, 0.4–1.0.</summary>
-    public double Opacity { get; init; } = 0.9;
+    public double Opacity { get; set; } = 0.9;
 
-    public bool ClickThrough { get; init; }
+    public bool ClickThrough { get; set; }
 
-    public string Hotkey { get; init; } = "Ctrl+Alt+U";
+    public string Hotkey { get; set; } = "Ctrl+Alt+U";
 
-    public bool Visible { get; init; } = true;
+    public bool Visible { get; set; } = true;
 
     /// <summary>Data older than this is dimmed and labelled with its age.</summary>
-    public int StaleAfterMinutes { get; init; } = 10;
+    public int StaleAfterMinutes { get; set; } = 10;
 
     /// <summary>Unofficial OAuth usage endpoint; off by default.</summary>
-    public bool FallbackEnabled { get; init; }
+    public bool FallbackEnabled { get; set; }
 
     /// <summary>Third line with today's tokens from the local Claude Code logs; off by default.</summary>
-    public bool TokenCounterEnabled { get; init; }
+    public bool TokenCounterEnabled { get; set; }
 
     /// <summary>Which account the overlay shows: <see cref="AccountViews.Active"/>, <see cref="AccountViews.All"/> or an account id.</summary>
-    public string AccountView { get; init; } = AccountViews.Active;
+    public string AccountView { get; set; } = AccountViews.Active;
 
     /// <summary>Display names per account id; without one, the plan name is shown.</summary>
-    public Dictionary<string, string> AccountLabels { get; init; } = new();
+    public Dictionary<string, string> AccountLabels { get; set; } = new();
 
-    public WindowPosition? Position { get; init; }
+    public WindowPosition? Position { get; set; }
 
     public static OverlayConfig Load(string path)
     {
