@@ -158,6 +158,7 @@ internal sealed class TrayIcon : IDisposable
         ("Von Holger Kreißl", "https://bilanzdeszufalls.de/autor.html"),
         ("Buch: Die Bilanz des Zufalls", "https://bilanzdeszufalls.de/"),
         ("LinkedIn", "https://www.linkedin.com/in/kreissl/"),
+        ("X (Twitter)", "https://x.com/dixus"),
         ("Instagram", "https://www.instagram.com/_dixus"),
         ("Quellcode auf GitHub", "https://github.com/dixus/claude-usage-overlay"),
     ];

@@ -15,7 +15,7 @@
     <RootNamespace>ClaudeUsageOverlay</RootNamespace>
     <StartupObject>ClaudeUsageOverlay.Program</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <Product>Claude Usage Overlay</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <InvariantGlobalization>true</InvariantGlobalization>
