@@ -1,0 +1,151 @@
+# Spec: Claude Usage Overlay für Windows
+
+19\. Dez. 2026 · @Holger
+
+## Ziel und Abgrenzung
+
+Ein kleines Windows-Overlay zeigt dauerhaft den Verbrauch des Claude-Abos: das 5-Stunden-Fenster und das 7-Tage-Fenster, jeweils als Prozentwert mit Countdown bis zum Reset. Es ersetzt den Blick in `/usage` bzw. Einstellungen → Nutzung.
+
+Im Umfang:
+
+- Rahmenloses Always-on-top-Fenster, ca. 220 × 70 px, frei verschiebbar
+- Zwei Balken (Session 5 h, Woche 7 d) mit Prozent und Restzeit bis zum Reset
+- Tray-Icon für Einstellungen, Ein-/Ausblenden und Beenden
+- Optional in einer späteren Phase: Token-Zähler des Tages aus den lokalen Logs
+
+Nicht im Umfang:
+
+- Kein Cloud-Dienst, kein eigenes Backend, keine Telemetrie
+- Kein Lesen von Prompts, Code oder Chat-Inhalten
+- Keine Unterstützung für API-Key-Abrechnung (Console); nur Abo-Limits
+- Kein macOS/Linux in Version 1
+
+## Datenquellen
+
+Die Limits kommen primär aus der Statusline von Claude Code; der inoffizielle Usage-Endpoint ist nur ein abschaltbarer Fallback. Anthropic bietet dafür keine dokumentierte öffentliche API.
+
+| Quelle | Liefert | Status | Einsatz |
+| --- | --- | --- | --- |
+| Statusline-JSON, Feld `rate_limits` | `five_hour` und `seven_day`, je `used_percentage` und `resets_at` (Epoch-Sekunden) | Offiziell, laut Changelog seit Claude Code 2.1.80 | Primärquelle |
+| `GET https://api.anthropic.com/api/oauth/usage` | `five_hour`, `seven_day` (teils auch `seven_day_opus`, `seven_day_sonnet`, `extra_usage`), je `utilization` (0–100) und `resets_at` (ISO-String, `null` bei inaktivem Fenster) | Inoffiziell, undokumentiert | Fallback, standardmäßig aus |
+| JSONL-Logs unter `~/.claude/projects/` | Input-, Output- und Cache-Tokens je Nachricht | Lokale Dateien, Format nicht garantiert | Nur Token-Zähler (Phase 4) |
+
+Der Fallback-Aufruf braucht zwei Header: `Authorization: Bearer <OAuth-Token>` und `anthropic-beta: oauth-2025-04-20`. Das Token legt Claude Code beim Login lokal ab, unter Windows in `%USERPROFILE%\.claude\.credentials.json`, Feld `claudeAiOauth.accessToken`, Ablauf in `claudeAiOauth.expiresAt` (Epoch-Millisekunden); siehe `docs/findings.md`.
+
+Die Statusline liefert nur Werte, während eine Claude-Code-Session läuft und die Statusline neu gezeichnet wird. Zwischen Sessions altern die Daten; das Overlay zeigt das an. Die erste Payload jeder Session kommt vor der ersten API-Antwort und hat noch kein `rate_limits`.
+
+## Architektur und Tech-Stack
+
+Eine einzige ausführbare Datei (`claude-usage-overlay.exe`) arbeitet in zwei Modi und tauscht Daten über eine lokale Cache-Datei aus. Stack: .NET 10 (C#) mit WPF für das Fenster und WinForms nur für das Tray-Icon, veröffentlicht als selbstständige Single-File-Exe. Ursprünglich geplant war Rust mit Tauri 2; auf dem Zielrechner fehlen Rust und die MSVC Build Tools, deshalb gilt die vorgesehene Ausweichlösung (Befund in `docs/findings.md`).
+
+1. **Statusline-Modus** (`--statusline`): Claude Code ruft die Exe als `statusLine`-Kommando auf und übergibt JSON per stdin. Die Exe extrahiert `rate_limits`, schreibt die Cache-Datei atomar (Temp-Datei, dann Umbenennen), gibt eine kurze Statuszeile auf stdout aus und beendet sich. Laufzeit unter 50 ms.
+   Eine Payload ohne `rate_limits` lässt die Cache-Datei unverändert, damit ein Session-Start die Werte der vorigen Session nicht löscht.
+2. **Cache-Datei**: `%LOCALAPPDATA%\ClaudeUsageOverlay\usage.json`. Sie ist die einzige Schnittstelle zwischen beiden Modi.
+3. **Overlay-Modus** (Standard ohne Argument): WPF-Fenster, das die Cache-Datei per File-Watcher beobachtet und neu zeichnet. Der Countdown läuft lokal im Sekundentakt, ohne neue Daten zu holen.
+4. **Fallback-Poller** (nur wenn aktiviert): Thread im Overlay-Modus, der den OAuth-Endpoint abfragt, wenn die Cache-Datei älter als 5 Minuten ist, und das Ergebnis in dieselbe Datei schreibt.
+
+Schema der Cache-Datei:
+
+```json
+{
+  "schema": 1,
+  "source": "statusline",
+  "fetched_at": "2026-12-19T08:40:00Z",
+  "five_hour": { "used_pct": 42.0, "resets_at": "2026-12-19T11:00:00Z" },
+  "seven_day": { "used_pct": 14.0, "resets_at": "2026-12-23T07:30:00Z" }
+}
+```
+
+`source` ist `statusline` oder `oauth`. Fehlt ein Fenster in der Quelle, wird es als `null` geschrieben, nicht als 0. Ein inaktives Fenster (Prozent vorhanden, `resets_at` fehlt) wird mit `"resets_at": null` geschrieben und ohne Countdown angezeigt.
+
+Wenn bereits eine eigene Statusline konfiguriert ist, reicht `--statusline --wrap "<bestehendes Kommando>"` stdin an dieses Kommando durch und gibt dessen Ausgabe unverändert zurück. Claude Code führt Statusline-Kommandos unter Windows über Git Bash aus; `--wrap` startet das bestehende Kommando deshalb ebenfalls über Git Bash (Rückfall `cmd.exe`).
+
+## Funktionale Anforderungen
+
+Das Overlay zeigt zwei Zeilen und bleibt über allen Fenstern sichtbar, ohne die Arbeit zu stören.
+
+Anzeige:
+
+- Zeile 1: `5h`, Balken, Prozent, Restzeit im Format `2h 35m`
+- Zeile 2: `7d`, Balken, Prozent, Reset als Wochentag und Uhrzeit in lokaler Zeitzone (`Mi 08:30`)
+- Balkenfarbe: neutral unter 70 %, gelb ab 70 %, rot ab 90 %; Schwellen konfigurierbar
+- Daten älter als 10 Minuten: Anzeige abgedimmt plus Hinweis `vor 14 min`
+- Keine Daten vorhanden: Text `Warte auf Claude Code`, keine 0-%-Balken
+- Ist `resets_at` überschritten und kein neuer Wert da, wird das Fenster als `zurückgesetzt?` markiert statt den alten Prozentwert zu zeigen
+
+Fenster:
+
+- Rahmenlos, transparenter Hintergrund, immer im Vordergrund, nicht in der Taskleiste
+- Verschiebbar per Drag; Position und Monitor werden gespeichert
+- Klick-Durchlässigkeit umschaltbar (Standard: aus)
+- Deckkraft einstellbar von 40 bis 100 %
+- Globaler Hotkey zum Ein-/Ausblenden, Standard `Strg+Alt+U`
+- Bleibt auf High-DPI- und Mehrmonitor-Setups scharf und an Ort und Stelle
+
+Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Autostart mit Windows, Fallback an/aus, Einstellungen öffnen, Beenden.
+
+Konfiguration liegt als `config.json` neben der Cache-Datei. Ein Befehl `--install-statusline` trägt das Kommando in `%USERPROFILE%\.claude\settings.json` ein, sichert die Datei vorher und wickelt eine vorhandene Statusline automatisch über `--wrap` ein. `--uninstall-statusline` stellt den vorherigen Zustand wieder her.
+
+## Sicherheit und Risiken
+
+Das OAuth-Token ist gleichwertig mit einem Passwort und verlässt den Rechner nur in Richtung `api.anthropic.com`. Der Statusline-Pfad kommt ganz ohne Token aus.
+
+Regeln für den Fallback:
+
+- Token erst unmittelbar vor dem Aufruf aus der Credentials-Datei lesen und danach verwerfen; nie in Cache, Konfiguration oder Logs schreiben
+- Nur HTTPS an genau einen Host (`api.anthropic.com`); keine weiteren Netzwerkziele im gesamten Programm
+- Höchstens ein Aufruf alle 5 Minuten; bei HTTP 429 oder 5xx exponentiell zurückfahren bis 30 Minuten
+- Abgelaufenes Token nicht selbst erneuern: ein eigener Refresh könnte die Anmeldung von Claude Code ungültig machen. Stattdessen Daten als veraltet anzeigen
+- Credentials-Datei nur lesen, nie schreiben
+
+Bekannte Risiken:
+
+- **Inoffizieller Endpoint:** Pfad, Header und Antwortformat können sich ohne Ankündigung ändern. Unbekannte Felder ignorieren, fehlende tolerieren, bei Parse-Fehlern den Fallback still deaktivieren.
+- **Nutzungsbedingungen:** Die Verwendung des Claude-Code-Tokens außerhalb von Claude Code ist nicht ausdrücklich freigegeben. Deshalb ist der Fallback standardmäßig aus und im Tray als „inoffiziell“ gekennzeichnet.
+- **Team-Plan:** Der Endpoint liefert bei Team-Konten möglicherweise die persönliche Organisation statt des Teams; für Enterprise-Pläne gibt er laut einem GitHub-Issue gar keine Nutzungsdaten zurück. Vor dem Bau verifizieren.
+- **Fehlendes `rate_limits`-Feld:** Ein GitHub-Issue berichtet, dass das Feld zeitweise in der Statusline-Payload fehlte. Das Overlay behandelt das als „keine Daten“, nicht als Fehler.
+- **Logs:** Das Programm loggt nur Zeitstempel, Quelle und HTTP-Status, niemals Header oder Payloads.
+
+## Umsetzungsschritte und Akzeptanzkriterien
+
+Die Umsetzung läuft in fünf Phasen; nach Phase 2 ist das Tool benutzbar. Jede Phase endet mit grünen Tests und einem Commit.
+
+1. **Phase 0, Verifikation:** Die offenen Punkte aus dem letzten Abschnitt klären und die Ergebnisse in `docs/findings.md` festhalten. Bei Abweichungen diese Spec anpassen, bevor Code entsteht.
+2. **Phase 1, Statusline-Modus:** `--statusline`, `--wrap`, Cache-Datei, `--install-statusline` und `--uninstall-statusline`. Unit-Tests mit aufgezeichneten Statusline-Payloads, auch einer ohne `rate_limits`.
+3. **Phase 2, Overlay:** Fenster, Balken, Countdown, Veraltet-Anzeige, Tray, Hotkey, gespeicherte Position, Autostart.
+4. **Phase 3, Fallback:** OAuth-Poller nach den Sicherheitsregeln, im Tray schaltbar, Tests gegen einen lokalen Mock-Server.
+5. **Phase 4, Token-Zähler (optional):** JSONL-Logs des Tages inkrementell lesen, Summe von Input-, Output- und Cache-Tokens als dritte Zeile; Dateien nur lesen, Inhalte von Nachrichten nicht auswerten.
+
+Akzeptanzkriterien:
+
+- [ ] Die Werte im Overlay weichen höchstens 1 Prozentpunkt von `/usage` in Claude Code ab
+- [ ] Nach einer neuen Statusline-Payload aktualisiert sich das Overlay innerhalb von 2 Sekunden
+- [ ] `--statusline` braucht unter 50 ms und gibt bei jedem Fehler trotzdem eine gültige Statuszeile mit Exit-Code 0 zurück
+- [ ] Eine bestehende Statusline funktioniert nach `--install-statusline` unverändert weiter; `--uninstall-statusline` stellt `settings.json` bytegleich wieder her
+- [ ] Ohne Cache-Datei, mit defekter Cache-Datei und mit fehlendem `rate_limits` stürzt nichts ab
+- [ ] Bei deaktiviertem Fallback öffnet das Programm keine einzige Netzwerkverbindung
+- [ ] Das Token taucht in keiner vom Programm geschriebenen Datei auf (Test durchsucht Cache, Konfiguration und Logs)
+- [ ] Im Leerlauf unter 1 % CPU und unter 80 MB RAM
+- [ ] Position bleibt nach Neustart, Monitorwechsel und DPI-Änderung erhalten oder fällt sichtbar auf den Hauptmonitor zurück
+- [ ] Ein Release-Build erzeugt eine einzelne portable Exe; README beschreibt Installation, Statusline-Einrichtung und Deinstallation
+
+## Offene Punkte für Phase 0
+
+Vier Annahmen dieser Spec stammen aus Community-Quellen und sind auf dem Zielrechner zu prüfen, bevor Code entsteht.
+
+- [x] Enthält die Statusline-Payload auf diesem Rechner mit dem Team-Plan das Feld `rate_limits`? Prüfen mit einem Statusline-Kommando, das stdin in eine Datei schreibt. Feldnamen und Datumsformat (`resets_at` als ISO-String oder Epoch-Sekunden) notieren.
+- [x] Wo legt die installierte Claude-Code-Version unter Windows die Credentials ab (Datei unter `%USERPROFILE%\.claude\` oder Windows-Anmeldeinformationsverwaltung) und wie heißt das Token-Feld?
+- [x] Was liefert ein einzelner manueller Aufruf des Usage-Endpoints für dieses Konto: Team-Werte, persönliche Werte oder leere Felder? Antwortstruktur ohne Token dokumentieren.
+- [x] Sind Rust-Toolchain und WebView2 vorhanden? Falls Tauri auf dem Rechner nicht baut, ist .NET 8 mit WPF die Ausweichlösung bei unveränderter Architektur.
+
+Ergebnisse: `docs/findings.md` (19.12.2026). Beide Quellen liefern Werte, die Ausweichlösung .NET ist gewählt.
+
+Liefert die Statusline kein `rate_limits` und der Endpoint keine Team-Werte, endet die Arbeit nach Phase 0 mit einem kurzen Befund statt mit einem Overlay.
+
+## Quellen
+
+- [Produktseite VibeTV „Claude TV“](https://vibetv.shop/products/claude-tv): Funktionsweise der Begleit-App, Hinweis zu Team-Tarifen
+- [Claude Code Issue #40094](https://github.com/anthropics/claude-code/issues/40094): `rate_limits` in der Statusline seit 2.1.80, zeitweise fehlend
+- [Claude Code Issue #34348](https://github.com/anthropics/claude-code/issues/34348): Usage-Endpoint ohne Daten für Enterprise-Pläne
+- [cship, `usage_limits.rs`](https://docs.rs/crate/cship/1.7.0/source/src/usage_limits.rs): Endpoint, Header und Antwortfelder
+- [Desk-Clock-Projekt auf DEV](https://dev.to/shavindrasn/turning-a-desk-clock-into-a-claude-code-usage-meter-p1p): JSONL-Logs unter `~/.claude/projects/`
