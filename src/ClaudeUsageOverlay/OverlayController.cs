@@ -13,8 +13,11 @@ internal static class OverlayApplication
     public static int Run()
     {
         using var instance = new Mutex(true, @"Local\ClaudeUsageOverlay", out var isFirst);
+        using var showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\ClaudeUsageOverlay.Show");
         if (!isFirst)
         {
+            // A second start (double-click on the exe) hands over to the running instance.
+            showRequest.Set();
             return 0;
         }
 
@@ -23,7 +26,7 @@ internal static class OverlayApplication
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         using var controller = new OverlayController(application, AppPaths.FromEnvironment());
-        controller.Start();
+        controller.Start(showRequest);
         application.Run();
         return 0;
     }
@@ -46,6 +49,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     private TrayIcon tray = null!;
     private FallbackPoller fallback = null!;
     private FileSystemWatcher? watcher;
+    private RegisteredWaitHandle? showRequestWait;
     private UsageSnapshot? snapshot;
     private IReadOnlyList<UsageSnapshot> accounts = [];
     private DateTimeOffset? cacheWriteTime;
@@ -61,7 +65,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     public IReadOnlyList<(string Id, string Label)> KnownAccounts => AccountViews.Known(config, accounts);
     public string AccountView => config.AccountView;
 
-    public void Start()
+    public void Start(WaitHandle showRequest)
     {
         Directory.CreateDirectory(paths.DataDirectory);
         config = OverlayConfig.Load(paths.ConfigFile);
@@ -120,6 +124,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
             }
         };
         tick.Start();
+        showRequestWait = ThreadPool.RegisterWaitForSingleObject(showRequest, (_, _) => application.Dispatcher.BeginInvoke(OnShowRequested), null, Timeout.Infinite, false);
         log.Write(ActivityLog.Source.Overlay, "started");
     }
 
@@ -193,6 +198,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     {
         tick.Stop();
         debounce.Stop();
+        showRequestWait?.Unregister(null);
         watcher?.Dispose();
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         if (hotkeyRegistered)
@@ -290,6 +296,23 @@ internal sealed class OverlayController(Application application, AppPaths paths)
             NativeMethods.MoveWindow(window.Handle, x, y);
             log.Write(ActivityLog.Source.Overlay, "repositioned");
         }
+    }
+
+    /// <summary>Another instance was started: make sure the window is on screen and say so.</summary>
+    private void OnShowRequested()
+    {
+        if (!window.IsVisible)
+        {
+            ShowAtSavedPosition();
+            SaveConfig(config with { Visible = true });
+        }
+        else
+        {
+            EnsureOnScreen();
+        }
+
+        tray.Notify($"Läuft bereits und ist eingeblendet. Rechtsklick auf das Fenster öffnet das Menü, {config.Hotkey} blendet es aus und ein.");
+        log.Write(ActivityLog.Source.Overlay, "show-requested");
     }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs args) =>

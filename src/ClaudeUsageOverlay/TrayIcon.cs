@@ -125,6 +125,9 @@ internal sealed class TrayIcon : IDisposable
     private Forms.ToolStripMenuItem ViewItem(string text, string view) =>
         new(text, null, (_, _) => actions.SetAccountView(view)) { Checked = actions.AccountView == view };
 
+    /// <summary>Balloon notification from the tray icon.</summary>
+    public void Notify(string text) => icon.ShowBalloonTip(5000, "Claude Usage Overlay", text, Forms.ToolTipIcon.Info);
+
     /// <summary>Shows the tray menu at the cursor (right-click on the overlay).</summary>
     public void ShowMenuAtCursor() => icon.ContextMenuStrip!.Show(Forms.Cursor.Position);
 
