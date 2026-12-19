@@ -58,6 +58,41 @@ public class OverlayConfigTests
     }
 }
 
+public class OverlayConfigAccountTests
+{
+    [Fact]
+    public void AccountViewAndLabels_RoundTripAndCompareByContent()
+    {
+        using var directories = new TempDirectories();
+        var config = new OverlayConfig { AccountView = "org-1", AccountLabels = new() { ["org-1"] = "Firma", ["org-2"] = "Privat" } };
+
+        config.Save(directories.Paths.ConfigFile);
+        var loaded = OverlayConfig.Load(directories.Paths.ConfigFile);
+
+        Assert.Equal(config, loaded);
+        Assert.Equal("Firma", loaded.AccountLabels["org-1"]);
+        Assert.Contains("\"account_labels\": {", File.ReadAllText(directories.Paths.ConfigFile));
+        Assert.NotEqual(config, config with { AccountLabels = new() { ["org-1"] = "Anders" } });
+        Assert.Equal(new OverlayConfig(), new OverlayConfig { AccountLabels = new() });
+    }
+
+    [Theory]
+    [InlineData("\"\"", "active")]
+    [InlineData("\"all\"", "all")]
+    [InlineData("\"../x\"", "active")]
+    [InlineData("\"11111111-2222-3333-4444-555555555555\"", "11111111-2222-3333-4444-555555555555")]
+    public void AccountView_IsNormalised(string json, string expected)
+    {
+        using var directories = new TempDirectories();
+        File.WriteAllText(directories.Paths.ConfigFile, $"{{\"account_view\": {json}, \"account_labels\": null}}");
+
+        var config = OverlayConfig.Load(directories.Paths.ConfigFile);
+
+        Assert.Equal(expected, config.AccountView);
+        Assert.Empty(config.AccountLabels);
+    }
+}
+
 public class PlacementTests
 {
     private static readonly MonitorArea Primary = new(@"\\.\DISPLAY1", new PixelRect(0, 0, 2560, 1392), true, 1.5);

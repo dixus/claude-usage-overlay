@@ -99,6 +99,30 @@ public class DisplayModelTests
     }
 
     [Fact]
+    public void Title_IsCarriedIntoStateAndTooltip()
+    {
+        var snapshot = Snapshot(new UsageWindow(42, Now.AddHours(2)), new UsageWindow(14, Now.AddDays(2)));
+
+        var state = DisplayModel.Build(snapshot, Now, new OverlayConfig(), Berlin, "Ultra");
+
+        Assert.Equal("Ultra", state.Title);
+        Assert.Equal("Claude Usage (Ultra) · 5h 42 % · 7d 14 %", DisplayModel.Tooltip(state));
+        Assert.Equal("Claude Usage (Team): Warte auf Claude Code", DisplayModel.Tooltip(DisplayModel.Build(null, Now, new OverlayConfig(), Berlin, "Team")));
+    }
+
+    [Fact]
+    public void BuildBlocks_KeepsOrderAndTitles()
+    {
+        var snapshot = Snapshot(new UsageWindow(42, Now.AddHours(2)), null);
+
+        var states = DisplayModel.BuildBlocks([new AccountBlock("Team", snapshot), new AccountBlock("Ultra", null)], Now, new OverlayConfig(), Berlin);
+
+        Assert.Equal(["Team", "Ultra"], states.Select(state => state.Title));
+        Assert.True(states[0].HasData);
+        Assert.False(states[1].HasData);
+    }
+
+    [Fact]
     public void Tooltip_StaysWithinWindowsLimit()
     {
         var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), new UsageWindow(14, Now.AddDays(2))), Now, new OverlayConfig(), Berlin);

@@ -38,6 +38,12 @@ public sealed record OverlayConfig
     /// <summary>Third line with today's tokens from the local Claude Code logs; off by default.</summary>
     public bool TokenCounterEnabled { get; init; }
 
+    /// <summary>Which account the overlay shows: <see cref="AccountViews.Active"/>, <see cref="AccountViews.All"/> or an account id.</summary>
+    public string AccountView { get; init; } = AccountViews.Active;
+
+    /// <summary>Display names per account id; without one, the plan name is shown.</summary>
+    public Dictionary<string, string> AccountLabels { get; init; } = new();
+
     public WindowPosition? Position { get; init; }
 
     public static OverlayConfig Load(string path)
@@ -56,6 +62,26 @@ public sealed record OverlayConfig
 
     public void Save(string path) => AtomicFile.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(this, ConfigJsonContext.Default.OverlayConfig));
 
+    /// <summary>Records compare collections by reference; the labels have to compare by content.</summary>
+    public bool Equals(OverlayConfig? other) =>
+        other is not null
+        && WarningThreshold.Equals(other.WarningThreshold)
+        && CriticalThreshold.Equals(other.CriticalThreshold)
+        && Opacity.Equals(other.Opacity)
+        && ClickThrough == other.ClickThrough
+        && Hotkey == other.Hotkey
+        && Visible == other.Visible
+        && StaleAfterMinutes == other.StaleAfterMinutes
+        && FallbackEnabled == other.FallbackEnabled
+        && TokenCounterEnabled == other.TokenCounterEnabled
+        && AccountView == other.AccountView
+        && Position == other.Position
+        && AccountLabels.Count == other.AccountLabels.Count
+        && AccountLabels.All(pair => other.AccountLabels.TryGetValue(pair.Key, out var label) && label == pair.Value);
+
+    public override int GetHashCode() =>
+        HashCode.Combine(WarningThreshold, CriticalThreshold, Opacity, Hotkey, Visible, FallbackEnabled, AccountView, Position);
+
     private OverlayConfig Normalized()
     {
         var defaults = new OverlayConfig();
@@ -68,6 +94,8 @@ public sealed record OverlayConfig
             Opacity = double.IsFinite(Opacity) ? Math.Clamp(Opacity, MinimumOpacity, 1) : defaults.Opacity,
             StaleAfterMinutes = StaleAfterMinutes > 0 ? StaleAfterMinutes : defaults.StaleAfterMinutes,
             Hotkey = string.IsNullOrWhiteSpace(Hotkey) ? defaults.Hotkey : Hotkey,
+            AccountView = AccountViews.IsValid(AccountView) ? AccountView : defaults.AccountView,
+            AccountLabels = AccountLabels ?? new(),
         };
     }
 }
