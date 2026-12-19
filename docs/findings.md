@@ -54,6 +54,8 @@ Gemessen am 19.12.2026 mit dem Release-Build (Self-contained Single-File mit Rea
 
 Konsequenz: Das Budget in der Spec ist auf 100 ms angepasst, die Single-File-Exe bleibt.
 
+Nachmessung mit Kontoerkennung (liest zusätzlich die echte `.claude.json`, 20 Läufe): Median 84 ms, Minimum 76 ms, p90 93 ms; ohne Payload 76 ms. Das Lesen der Zustandsdatei ist in der Streuung nicht sichtbar.
+
 ## 7. Kontoidentität für den Konto-Umschalter
 
 Geprüft am 19.12.2026 mit Claude Code 2.1.353.
@@ -62,6 +64,15 @@ Geprüft am 19.12.2026 mit Claude Code 2.1.353.
 - `%USERPROFILE%\.claude.json` (Claude Codes Zustandsdatei, hier 239 KB) enthält `oauthAccount` mit `accountUuid`, `organizationUuid`, `organizationName`, `planDisplayName` („Ultra“), `organizationType`, `organizationRateLimitTier`, `emailAddress`, `displayName`. Holgers zwei Konten laufen unter derselben E-Mail; die **Organisation** unterscheidet sie, also ist `organizationUuid` der Schlüssel. Bei gesetztem `CLAUDE_CONFIG_DIR` liegt die Datei laut Doku („Directory locations“) in diesem Ordner.
 - Lesen und Parsen der Datei kosten im Debug-Build 3,9 ms (Mittel aus 50 Läufen). Das Overlay wertet nur `oauthAccount` aus.
 - Nebenbefund: `.claude.json` hält unter `cachedUsageUtilization` auch die letzte Antwort des Usage-Endpoints samt `accountUuid` und `fetchedAtMs`. Das Overlay nutzt das nicht, weil Format und Aktualität undokumentiert sind.
+
+## 8. Speicherbedarf des Overlays
+
+Gemessen am 19.12.2026, Release-Build, 15 bis 25 s nach dem Start, Werte aus `Process` (Working Set und Private Bytes).
+
+- Mit WPF-Hardware-Rendering lag der Prozess bei **175 MB Working Set, 118 MB Private Bytes und 58 Threads**. Der Framework-abhängige Debug-Build war gleich groß (169/115 MB), das Single-File-Bundle ist also nicht die Ursache. GC- und JIT-Schalter (`gcConcurrent`, `GCConserveMemory`, `gen0size`, `TieredCompilation`, `TieredPGO`) änderten nichts.
+- Ursache ist der Grafiktreiber: Mit dem D3D-Gerät lädt WPF die Intel-Treibermodule (`igc64.dll` 82 MB, `igd9trinity64.dll`, `igd9dxva64.dll`, `media_bin_64.dll`) in den Prozess, samt rund 40 Threads.
+- Mit `RenderOptions.ProcessRenderMode = SoftwareOnly` (gesetzt vor dem Erzeugen der `Application`): **107 MB Working Set, 55 MB Private Bytes, 17 Threads**; nach 85 s 111/57 MB. Das Bild ist pixelgleich, der Inhalt sind ein paar Balken, die sich höchstens einmal pro Sekunde ändern.
+- Der Rest des Working Sets sind überwiegend geteilte Seiten der Framework-DLLs (CoreLib 15 MB, PresentationFramework 15 MB, System.Windows.Forms 13 MB für das Tray-Icon). Das Ziel „unter 80 MB“ ist damit für die Private Bytes erreicht, nicht für den Working Set.
 
 ## Ergebnis
 

@@ -138,7 +138,7 @@ Akzeptanzkriterien:
 - [ ] Ohne Cache-Datei, mit defekter Cache-Datei und mit fehlendem `rate_limits` stürzt nichts ab
 - [ ] Bei deaktiviertem Fallback öffnet das Programm keine einzige Netzwerkverbindung
 - [ ] Das Token taucht in keiner vom Programm geschriebenen Datei auf (Test durchsucht Cache, Konfiguration und Logs)
-- [ ] Im Leerlauf unter 1 % CPU und unter 80 MB RAM
+- [ ] Im Leerlauf unter 1 % CPU und unter 80 MB RAM (Private Bytes; Messung in `docs/findings.md`, Abschnitt 8)
 - [ ] Position bleibt nach Neustart, Monitorwechsel und DPI-Änderung erhalten oder fällt sichtbar auf den Hauptmonitor zurück
 - [ ] Nach einem Kontowechsel in Claude Code zeigt „Alle anzeigen“ beide Stände, den älteren mit Alter; die Anmeldung ändert das Overlay nie
 - [ ] Ein Release-Build erzeugt eine einzelne portable Exe; README beschreibt Installation, Statusline-Einrichtung und Deinstallation
