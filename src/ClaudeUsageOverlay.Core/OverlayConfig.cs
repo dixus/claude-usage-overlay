@@ -36,10 +36,13 @@ public sealed record OverlayConfig
     /// <summary>Data older than this is dimmed and labelled with its age.</summary>
     public int StaleAfterMinutes { get; set; } = 10;
 
-    /// <summary>Unofficial OAuth usage endpoint; off by default.</summary>
-    public bool FallbackEnabled { get; set; }
+    /// <summary>
+    /// Polls the (unofficial) OAuth usage endpoint while no statusline data arrives. On by default:
+    /// the VS Code extension does not run the statusline, so for most users this is the only source.
+    /// </summary>
+    public bool FallbackEnabled { get; set; } = true;
 
-    /// <summary>Third line with today's tokens from the local Claude Code logs; off by default.</summary>
+    /// <summary>Third line with the tokens of 7 days and the month from the local Claude Code logs; off by default.</summary>
     public bool TokenCounterEnabled { get; set; }
 
     /// <summary>Which account the overlay shows: <see cref="AccountViews.Active"/>, <see cref="AccountViews.All"/> or an account id.</summary>

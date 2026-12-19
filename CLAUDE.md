@@ -28,7 +28,7 @@ dotnet test ClaudeUsageOverlay.sln
 - A statusline payload without `rate_limits` never touches the cache (the first payload of every session has none).
 - `--statusline` must always print a status line and exit 0, also on any error; keep it free of WPF/WinForms types so it starts fast.
 - The OAuth token is read right before the request and never stored, logged or written anywhere. Logs carry only timestamp, source and HTTP status.
-- The only network target in the whole program is `https://api.anthropic.com`, and only when the fallback is enabled. Never refresh the OAuth token; never write `.credentials.json`.
+- The only network target in the whole program is `https://api.anthropic.com`, and only while the fallback is enabled (on by default, switchable in the tray). Never refresh the OAuth token; never write `.credentials.json`.
 - Code, comments and test names in English; user-facing texts (overlay, tray, README) in German.
 
 ## Commits

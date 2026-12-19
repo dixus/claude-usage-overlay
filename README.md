@@ -11,16 +11,14 @@ Kleines Windows-Overlay, das den Verbrauch des Claude-Abos dauerhaft anzeigt: da
 ## Installation
 
 1. Exe bauen: `.\scripts\publish.ps1` erzeugt `artifacts\claude-usage-overlay.exe` (rund 165 MB, eine Datei).
-2. Exe an einen festen Ort legen, zum Beispiel `%LOCALAPPDATA%\Programs\ClaudeUsageOverlay\`. Der Pfad landet in der Claude-Code-Konfiguration; nach einem Umzug der Exe die Statusline neu eintragen.
-3. Statusline eintragen:
+2. Exe an einen festen Ort legen, zum Beispiel `%LOCALAPPDATA%\Programs\ClaudeUsageOverlay\`, und starten. Wer in Claude Code angemeldet ist, sieht nach wenigen Sekunden die Werte: Das Overlay fragt alle 5 Minuten die Usage-Schnittstelle von Anthropic ab (siehe unten). Im Tray-Menü „Autostart mit Windows“ einschalten.
+3. Optional für Terminal-Nutzer, die Werte nach jeder Antwort sofort und ohne Netzwerkzugriff wollen:
 
    ```powershell
    claude-usage-overlay.exe --install-statusline
    ```
 
-   Das trägt das Kommando in `%USERPROFILE%\.claude\settings.json` ein und sichert die Datei vorher nach `%LOCALAPPDATA%\ClaudeUsageOverlay\settings.backup.json`. Eine bereits vorhandene Statusline läuft über `--wrap` unverändert weiter.
-4. Overlay starten: `claude-usage-overlay.exe` ohne Argument. Im Tray-Menü „Autostart mit Windows“ einschalten.
-5. Eine neue Claude-Code-Session starten. Nach der ersten Antwort erscheinen die Werte; die erste Payload jeder Session enthält noch keine.
+   Das trägt das Kommando in `%USERPROFILE%\.claude\settings.json` ein und sichert die Datei vorher nach `%LOCALAPPDATA%\ClaudeUsageOverlay\settings.backup.json`. Eine bereits vorhandene Statusline läuft über `--wrap` unverändert weiter; nach einem Umzug der Exe die Statusline neu eintragen. Wirkt ab der nächsten Session; die erste Payload jeder Session enthält noch keine Werte. Die VS-Code-Erweiterung von Claude Code führt die Statusline nicht aus, dort bleibt es bei der Abfrage.
 
 Beim allerersten Start einer frisch gebauten Exe kann der Virenscanner einige Sekunden brauchen.
 
@@ -29,7 +27,7 @@ Beim allerersten Start einer frisch gebauten Exe kann der Virenscanner einige Se
 - Fenster: ziehen zum Verschieben, Rechtsklick für das Menü, Doppelklick für das nächste Konto.
 - Es läuft nur eine Instanz: Ein weiterer Start der Exe blendet das laufende Overlay ein und meldet sich mit einer Tray-Benachrichtigung.
 - Hotkey `Strg+Alt+U`: Overlay ein- und ausblenden (in `config.json` änderbar).
-- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Fallback, Token-Zähler (heute, noch ohne Funktion), Einstellungen öffnen, Beenden.
+- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Abfrage bei api.anthropic.com, Token-Zähler (heute, noch ohne Funktion), Einstellungen öffnen, Beenden.
 - Balkenfarbe: neutral unter 70 %, gelb ab 70 %, rot ab 90 %. Daten älter als 10 Minuten werden abgedimmt und mit „vor 14 min“ markiert. Ohne Daten steht „Warte auf Claude Code“; ist der Reset-Zeitpunkt überschritten, „zurückgesetzt?“.
 
 ## Konten
@@ -51,7 +49,7 @@ Das Konto wird aus Claude Codes Zustandsdatei `.claude.json` gelesen (nur das Ob
   "hotkey": "Ctrl+Alt+U",
   "visible": true,
   "stale_after_minutes": 10,
-  "fallback_enabled": false,
+  "fallback_enabled": true,
   "token_counter_enabled": false,
   "account_view": "active",
   "account_labels": { "<organizationUuid>": "Firma" },
@@ -61,9 +59,9 @@ Das Konto wird aus Claude Codes Zustandsdatei `.claude.json` gelesen (nur das Ob
 
 `hotkey`: Strg/Ctrl, Alt, Shift/Umschalt oder Win plus Buchstabe, Ziffer oder F1 bis F24. `account_view`: `active`, `all` oder eine Konto-Id (der Teil zwischen `usage.` und `.json` der Kontodatei).
 
-## Fallback: Usage-Endpoint (inoffiziell)
+## Abfrage bei Anthropic (Standardquelle, inoffiziell)
 
-Standardmäßig aus. Eingeschaltet fragt das Overlay `https://api.anthropic.com/api/oauth/usage` mit dem Token von Claude Code ab, wenn die Statusline länger als 5 Minuten nichts geliefert hat, etwa zwischen Sessions. Das Token wird unmittelbar vor dem Aufruf aus `.credentials.json` gelesen, nie gespeichert und nie erneuert. Höchstens ein Aufruf alle 5 Minuten; bei 429 oder 5xx wartet das Overlay bis zu 30 Minuten, bei einer unverständlichen Antwort schaltet es den Fallback bis zum Neustart ab. Der Endpoint ist von Anthropic nicht dokumentiert, die Nutzung des Tokens außerhalb von Claude Code nicht ausdrücklich freigegeben.
+Standardmäßig an, im Tray-Menü abschaltbar; der erste Start weist mit einer Tray-Meldung darauf hin. Das Overlay fragt `https://api.anthropic.com/api/oauth/usage` mit dem Token von Claude Code ab, sobald die Statusline länger als 5 Minuten nichts geliefert hat, also auch zwischen Sessions und im VS-Code-Panel. Das Token wird unmittelbar vor dem Aufruf aus `.credentials.json` gelesen, nie gespeichert und nie erneuert. Höchstens ein Aufruf alle 5 Minuten; bei 429 oder 5xx wartet das Overlay bis zu 30 Minuten, bei einer unverständlichen Antwort schaltet es die Abfrage bis zum Neustart ab. Der Endpoint ist von Anthropic nicht dokumentiert, die Nutzung des Tokens außerhalb von Claude Code nicht ausdrücklich freigegeben.
 
 ## Dateien
 

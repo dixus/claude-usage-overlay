@@ -69,7 +69,8 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     {
         Directory.CreateDirectory(paths.DataDirectory);
         config = OverlayConfig.Load(paths.ConfigFile);
-        if (!File.Exists(paths.ConfigFile))
+        var firstStart = !File.Exists(paths.ConfigFile);
+        if (firstStart)
         {
             SaveConfig(config);
         }
@@ -126,6 +127,11 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         tick.Start();
         showRequestWait = ThreadPool.RegisterWaitForSingleObject(showRequest, (_, _) => application.Dispatcher.BeginInvoke(OnShowRequested), null, Timeout.Infinite, false);
         log.Write(ActivityLog.Source.Overlay, "started");
+        if (firstStart && config.FallbackEnabled)
+        {
+            // The default source talks to the network with the user's token; say so once, up front.
+            tray.Notify("Holt die Auslastung alle 5 Minuten von api.anthropic.com mit dem Token von Claude Code. Abschaltbar im Menü.");
+        }
     }
 
     public void ToggleVisible()

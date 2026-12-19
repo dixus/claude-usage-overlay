@@ -49,11 +49,14 @@ internal sealed class TrayIcon : IDisposable
 
         var account = new Forms.ToolStripMenuItem("Konto");
         var autostart = new Forms.ToolStripMenuItem("Autostart mit Windows", null, (_, _) => actions.SetAutostart(!actions.AutostartEnabled));
-        var fallback = new Forms.ToolStripMenuItem("Fallback: Usage-Endpoint (inoffiziell)", null, (_, _) => actions.SetFallback(!actions.FallbackEnabled))
+        var fallback = new Forms.ToolStripMenuItem("Abfrage bei api.anthropic.com (alle 5 Min.)", null, (_, _) => actions.SetFallback(!actions.FallbackEnabled))
         {
-            ToolTipText = "Fragt alle 5 Minuten api.anthropic.com mit dem Claude-Code-Token ab, wenn keine Statusline-Daten kommen. Nicht offiziell freigegeben.",
+            ToolTipText = "Holt die Auslastung mit dem Token von Claude Code, solange keine Statusline-Daten kommen. Inoffizieller Endpunkt; das Token wird nie gespeichert.",
         };
-        var tokens = new Forms.ToolStripMenuItem("Token-Zähler (heute)", null, (_, _) => actions.SetTokenCounter(!actions.TokenCounterEnabled));
+        var tokens = new Forms.ToolStripMenuItem("Token-Zähler (7 Tage, Monat)", null, (_, _) => actions.SetTokenCounter(!actions.TokenCounterEnabled))
+        {
+            ToolTipText = "Zählt die Output-Tokens aus den lokalen Claude-Code-Logs dieses Rechners, über alle Konten. Details beim Zeigen auf die Zeile.",
+        };
         menu.Items.AddRange([
             toggle,
             clickThrough,

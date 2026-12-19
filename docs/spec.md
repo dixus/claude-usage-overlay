@@ -22,7 +22,9 @@ Nicht im Umfang:
 
 ## Datenquellen
 
-Die Limits kommen primär aus der Statusline von Claude Code; der inoffizielle Usage-Endpoint ist nur ein abschaltbarer Fallback. Anthropic bietet dafür keine dokumentierte öffentliche API.
+Die Limits kommen aus zwei Quellen: der Statusline von Claude Code und dem inoffiziellen Usage-Endpoint. Anthropic bietet dafür keine dokumentierte öffentliche API.
+
+Ursprünglich war die Statusline die Hauptquelle und der Endpoint ein abschaltbarer Fallback. Seit dem 19.12.2026 ist der Endpoint **standardmäßig an**: Die VS-Code-Erweiterung von Claude Code zeigt keine Statusline und führt das Kommando nach allem, was bekannt ist, auch nicht aus (Feature-Request anthropics/claude-code#20207, als „not planned“ geschlossen). Wer Claude Code im VS-Code-Panel nutzt, bekäme sonst nie Werte. Die Statusline bleibt die genauere Quelle für Terminal-Nutzer: Sie liefert nach jeder Antwort sofort und ohne Netzwerkzugriff; solange sie liefert, fragt der Poller nicht.
 
 | Quelle | Liefert | Status | Einsatz |
 | --- | --- | --- | --- |
@@ -42,7 +44,7 @@ Eine einzige ausführbare Datei (`claude-usage-overlay.exe`) arbeitet in zwei Mo
    Eine Payload ohne `rate_limits` lässt die Cache-Datei unverändert, damit ein Session-Start die Werte der vorigen Session nicht löscht.
 2. **Cache-Dateien**: `%LOCALAPPDATA%\ClaudeUsageOverlay\usage.json` hält den Stand der aktiven Session; daneben liegt je bekanntem Konto eine Kopie `usage.<organizationUuid>.json` (siehe „Konten“). Diese Dateien sind die einzige Schnittstelle zwischen beiden Modi.
 3. **Overlay-Modus** (Standard ohne Argument): WPF-Fenster, das die Cache-Datei per File-Watcher beobachtet und neu zeichnet. Der Countdown läuft lokal im Sekundentakt, ohne neue Daten zu holen.
-4. **Fallback-Poller** (nur wenn aktiviert): Thread im Overlay-Modus, der den OAuth-Endpoint abfragt, wenn die Cache-Datei älter als 5 Minuten ist, und das Ergebnis in dieselbe Datei schreibt.
+4. **Fallback-Poller** (standardmäßig an, im Tray abschaltbar): Thread im Overlay-Modus, der den OAuth-Endpoint abfragt, wenn die Cache-Datei älter als 5 Minuten ist, und das Ergebnis in dieselbe Datei schreibt.
 
 Schema der Cache-Datei:
 
@@ -112,7 +114,7 @@ Regeln für den Fallback:
 Bekannte Risiken:
 
 - **Inoffizieller Endpoint:** Pfad, Header und Antwortformat können sich ohne Ankündigung ändern. Unbekannte Felder ignorieren, fehlende tolerieren, bei Parse-Fehlern den Fallback still deaktivieren.
-- **Nutzungsbedingungen:** Die Verwendung des Claude-Code-Tokens außerhalb von Claude Code ist nicht ausdrücklich freigegeben. Deshalb ist der Fallback standardmäßig aus und im Tray als „inoffiziell“ gekennzeichnet.
+- **Nutzungsbedingungen:** Die Verwendung des Claude-Code-Tokens außerhalb von Claude Code ist nicht ausdrücklich freigegeben. Deshalb ist der Poller im Tray abschaltbar, dort und im README als inoffiziell gekennzeichnet, und der erste Start weist mit einer Tray-Meldung darauf hin.
 - **Team-Plan:** Der Endpoint liefert bei Team-Konten möglicherweise die persönliche Organisation statt des Teams; für Enterprise-Pläne gibt er laut einem GitHub-Issue gar keine Nutzungsdaten zurück. Vor dem Bau verifizieren.
 - **Fehlendes `rate_limits`-Feld:** Ein GitHub-Issue berichtet, dass das Feld zeitweise in der Statusline-Payload fehlte. Das Overlay behandelt das als „keine Daten“, nicht als Fehler.
 - **Logs:** Das Programm loggt nur Zeitstempel, Quelle und HTTP-Status, niemals Header oder Payloads.

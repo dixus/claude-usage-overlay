@@ -12,7 +12,7 @@ public class OverlayConfigTests
         var config = OverlayConfig.Load(directories.Paths.ConfigFile);
 
         Assert.Equal(new OverlayConfig(), config);
-        Assert.False(config.FallbackEnabled);
+        Assert.True(config.FallbackEnabled);
         Assert.False(config.ClickThrough);
         Assert.Equal("Ctrl+Alt+U", config.Hotkey);
     }
