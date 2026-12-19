@@ -40,7 +40,7 @@ Eine einzige ausführbare Datei (`claude-usage-overlay.exe`) arbeitet in zwei Mo
 
 1. **Statusline-Modus** (`--statusline`): Claude Code ruft die Exe als `statusLine`-Kommando auf und übergibt JSON per stdin. Die Exe extrahiert `rate_limits`, schreibt die Cache-Datei atomar (Temp-Datei, dann Umbenennen), gibt eine kurze Statuszeile auf stdout aus und beendet sich. Laufzeit unter 100 ms (ursprünglich 50 ms; der .NET-Prozessstart allein liegt bei rund 80 ms, siehe `docs/findings.md`, Abschnitt 6).
    Eine Payload ohne `rate_limits` lässt die Cache-Datei unverändert, damit ein Session-Start die Werte der vorigen Session nicht löscht.
-2. **Cache-Datei**: `%LOCALAPPDATA%\ClaudeUsageOverlay\usage.json`. Sie ist die einzige Schnittstelle zwischen beiden Modi.
+2. **Cache-Dateien**: `%LOCALAPPDATA%\ClaudeUsageOverlay\usage.json` hält den Stand der aktiven Session; daneben liegt je bekanntem Konto eine Kopie `usage.<organizationUuid>.json` (siehe „Konten“). Diese Dateien sind die einzige Schnittstelle zwischen beiden Modi.
 3. **Overlay-Modus** (Standard ohne Argument): WPF-Fenster, das die Cache-Datei per File-Watcher beobachtet und neu zeichnet. Der Countdown läuft lokal im Sekundentakt, ohne neue Daten zu holen.
 4. **Fallback-Poller** (nur wenn aktiviert): Thread im Overlay-Modus, der den OAuth-Endpoint abfragt, wenn die Cache-Datei älter als 5 Minuten ist, und das Ergebnis in dieselbe Datei schreibt.
 
@@ -52,11 +52,12 @@ Schema der Cache-Datei:
   "source": "statusline",
   "fetched_at": "2026-12-19T08:40:00Z",
   "five_hour": { "used_pct": 42.0, "resets_at": "2026-12-19T11:00:00Z" },
-  "seven_day": { "used_pct": 14.0, "resets_at": "2026-12-23T07:30:00Z" }
+  "seven_day": { "used_pct": 14.0, "resets_at": "2026-12-23T07:30:00Z" },
+  "account": { "id": "<organizationUuid>", "plan": "Ultra", "organization": "…" }
 }
 ```
 
-`source` ist `statusline` oder `oauth`. Fehlt ein Fenster in der Quelle, wird es als `null` geschrieben, nicht als 0. Ein inaktives Fenster (Prozent vorhanden, `resets_at` fehlt) wird mit `"resets_at": null` geschrieben und ohne Countdown angezeigt.
+`source` ist `statusline` oder `oauth`. `account` benennt die Organisation, mit der Claude Code beim Schreiben angemeldet war; ist sie nicht lesbar, ist das Feld `null`, und es entsteht keine Konto-Kopie. Fehlt ein Fenster in der Quelle, wird es als `null` geschrieben, nicht als 0. Ein inaktives Fenster (Prozent vorhanden, `resets_at` fehlt) wird mit `"resets_at": null` geschrieben und ohne Countdown angezeigt.
 
 Wenn bereits eine eigene Statusline konfiguriert ist, reicht `--statusline --wrap "<bestehendes Kommando>"` stdin an dieses Kommando durch und gibt dessen Ausgabe unverändert zurück. Claude Code führt Statusline-Kommandos unter Windows über Git Bash aus; `--wrap` startet das bestehende Kommando deshalb ebenfalls über Git Bash (Rückfall `cmd.exe`).
 
@@ -82,9 +83,19 @@ Fenster:
 - Globaler Hotkey zum Ein-/Ausblenden, Standard `Strg+Alt+U`
 - Bleibt auf High-DPI- und Mehrmonitor-Setups scharf und an Ort und Stelle
 
-Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Autostart mit Windows, Fallback an/aus, Einstellungen öffnen, Beenden.
+Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto (siehe „Konten“), Autostart mit Windows, Fallback an/aus, Einstellungen öffnen, Beenden.
 
 Konfiguration liegt als `config.json` neben der Cache-Datei. Ein Befehl `--install-statusline` trägt das Kommando in `%USERPROFILE%\.claude\settings.json` ein, sichert die Datei vorher und wickelt eine vorhandene Statusline automatisch über `--wrap` ein. `--uninstall-statusline` stellt den vorherigen Zustand wieder her.
+
+## Konten
+
+Holger arbeitet mit zwei Claude-Organisationen (Firma mit Team-Plan, privat mit Ultra) und wechselt die Anmeldung in Claude Code, wenn ein Kontingent erschöpft ist. Das Overlay merkt sich deshalb je Konto den letzten Stand und schaltet die **Anzeige** um. Die Anmeldung selbst wechselt es nie: Claude Code hält pro Konfigordner nur ein Token, und `.credentials.json` wird weder geschrieben noch kopiert (Entscheidung 19.12.2026).
+
+- **Identität:** Die Statusline-Payload nennt kein Konto. Der Statusline-Modus und der Fallback lesen deshalb `oauthAccount` aus Claude Codes Zustandsdatei `.claude.json` (`%USERPROFILE%\.claude.json`, bei gesetztem `CLAUDE_CONFIG_DIR` in diesem Ordner): `organizationUuid` als Schlüssel, `planDisplayName` und `organizationName` für die Beschriftung. Nichts anderes aus der Datei wird ausgewertet. Beide Konten laufen unter derselben E-Mail, deshalb zählt die Organisation, nicht der Account.
+- **Ablage:** Jeder Snapshot mit bekanntem Konto wird zusätzlich nach `usage.<organizationUuid>.json` geschrieben, atomar und als ganze Datei, damit zwei parallel laufende Sessions mit verschiedenen Konten einander nicht überschreiben.
+- **Ansichten** (`account_view` in `config.json`): `active` folgt wie bisher `usage.json` und zeigt den Kontonamen als Titel, sobald mehr als ein Konto bekannt ist; `all` zeigt je Konto einen Block untereinander, sortiert nach Name; eine Konto-Id zeigt nur dieses Konto, ohne Daten als „Warte auf Claude Code“ unter seinem Namen. Jeder Block hat seine eigene Veraltet-Anzeige.
+- **Beschriftung:** `account_labels[id]` aus `config.json`, sonst der Plan-Name („Ultra“, „Team“), sonst der Organisationsname, sonst die ersten 8 Zeichen der Id.
+- **Umschalten:** Tray-Untermenü „Konto“ (Aktive Session, je Konto, Alle anzeigen) oder Doppelklick auf das Overlay, das der Reihe nach durchschaltet.
 
 ## Sicherheit und Risiken
 
@@ -116,6 +127,8 @@ Die Umsetzung läuft in fünf Phasen; nach Phase 2 ist das Tool benutzbar. Jede 
 4. **Phase 3, Fallback:** OAuth-Poller nach den Sicherheitsregeln, im Tray schaltbar, Tests gegen einen lokalen Mock-Server.
 5. **Phase 4, Token-Zähler (optional):** JSONL-Logs des Tages inkrementell lesen, Summe von Input-, Output- und Cache-Tokens als dritte Zeile; Dateien nur lesen, Inhalte von Nachrichten nicht auswerten.
 
+Ergänzung vom 19.12.2026, nach Phase 3 umgesetzt: der Konto-Umschalter aus dem Abschnitt „Konten“.
+
 Akzeptanzkriterien:
 
 - [ ] Die Werte im Overlay weichen höchstens 1 Prozentpunkt von `/usage` in Claude Code ab
@@ -127,6 +140,7 @@ Akzeptanzkriterien:
 - [ ] Das Token taucht in keiner vom Programm geschriebenen Datei auf (Test durchsucht Cache, Konfiguration und Logs)
 - [ ] Im Leerlauf unter 1 % CPU und unter 80 MB RAM
 - [ ] Position bleibt nach Neustart, Monitorwechsel und DPI-Änderung erhalten oder fällt sichtbar auf den Hauptmonitor zurück
+- [ ] Nach einem Kontowechsel in Claude Code zeigt „Alle anzeigen“ beide Stände, den älteren mit Alter; die Anmeldung ändert das Overlay nie
 - [ ] Ein Release-Build erzeugt eine einzelne portable Exe; README beschreibt Installation, Statusline-Einrichtung und Deinstallation
 
 ## Offene Punkte für Phase 0

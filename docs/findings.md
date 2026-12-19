@@ -54,6 +54,15 @@ Gemessen am 19.12.2026 mit dem Release-Build (Self-contained Single-File mit Rea
 
 Konsequenz: Das Budget in der Spec ist auf 100 ms angepasst, die Single-File-Exe bleibt.
 
+## 7. Kontoidentität für den Konto-Umschalter
+
+Geprüft am 19.12.2026 mit Claude Code 2.1.353.
+
+- Die Statusline-Payload enthält kein Feld für Konto oder Organisation. Die Doku (code.claude.com/docs/en/statusline) listet alle Top-Level-Felder, keines benennt das Konto. Sie sagt außerdem, `rate_limits` gebe es nur bei Pro, Max und Ultra; der Team-Sitz lieferte es in Abschnitt 1 trotzdem.
+- `%USERPROFILE%\.claude.json` (Claude Codes Zustandsdatei, hier 239 KB) enthält `oauthAccount` mit `accountUuid`, `organizationUuid`, `organizationName`, `planDisplayName` („Ultra“), `organizationType`, `organizationRateLimitTier`, `emailAddress`, `displayName`. Holgers zwei Konten laufen unter derselben E-Mail; die **Organisation** unterscheidet sie, also ist `organizationUuid` der Schlüssel. Bei gesetztem `CLAUDE_CONFIG_DIR` liegt die Datei laut Doku („Directory locations“) in diesem Ordner.
+- Lesen und Parsen der Datei kosten im Debug-Build 3,9 ms (Mittel aus 50 Läufen). Das Overlay wertet nur `oauthAccount` aus.
+- Nebenbefund: `.claude.json` hält unter `cachedUsageUtilization` auch die letzte Antwort des Usage-Endpoints samt `accountUuid` und `fetchedAtMs`. Das Overlay nutzt das nicht, weil Format und Aktualität undokumentiert sind.
+
 ## Ergebnis
 
 Beide Quellen liefern Werte für dieses Konto. Die Arbeit geht über Phase 0 hinaus. Die Spec ist in `docs/spec.md` an die Befunde angepasst.
