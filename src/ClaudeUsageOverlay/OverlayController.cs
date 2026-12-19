@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using ClaudeUsageOverlay.Core;
 using Microsoft.Win32;
@@ -17,6 +18,9 @@ internal static class OverlayApplication
             return 0;
         }
 
+        // A few bars updated once a second do not need the GPU. With hardware rendering the display
+        // driver alone added about 70 MB private bytes and 40 threads to the process (see findings).
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         using var controller = new OverlayController(application, AppPaths.FromEnvironment());
         controller.Start();
