@@ -18,7 +18,7 @@ Project of Holger (GitHub `dixus/claude-usage-overlay`). General working rules: 
 ```powershell
 dotnet build ClaudeUsageOverlay.sln
 dotnet test ClaudeUsageOverlay.sln
-.\scripts\publish.ps1        # single portable exe under artifacts\
+.\scripts\publish.ps1        # portable exe, zip and small exe (needs .NET runtime) under artifacts\
 ```
 
 ## Rules that hold for every change

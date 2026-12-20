@@ -1,6 +1,6 @@
 # Claude Usage Overlay
 
-*English summary: a small Windows overlay that always shows how much of your Claude subscription is used (5-hour and 7-day window, percent and time to reset), switchable between accounts, with an optional token counter. German interface. Download the latest exe from [Releases](https://github.com/dixus/claude-usage-overlay/releases/latest); the story behind it is on [ledgerofchance.com/behind-the-scenes.html](https://ledgerofchance.com/behind-the-scenes.html).*
+*English summary: a small Windows overlay that always shows how much of your Claude subscription is used (5-hour and 7-day window, percent and time to reset), switchable between accounts, with an optional token counter. German interface. Download the latest version from [Releases](https://github.com/dixus/claude-usage-overlay/releases/latest); the story behind it is on [ledgerofchance.com/behind-the-scenes.html](https://ledgerofchance.com/behind-the-scenes.html).*
 
 Kleines Windows-Overlay, das den Verbrauch des Claude-Abos dauerhaft anzeigt: das 5-Stunden-Fenster und das 7-Tage-Fenster, jeweils mit Prozent und Zeit bis zum Reset. Die Werte kommen aus der Statusline von Claude Code; wer mit mehreren Konten arbeitet, schaltet die Anzeige zwischen ihnen um.
 
@@ -8,11 +8,18 @@ Kleines Windows-Overlay, das den Verbrauch des Claude-Abos dauerhaft anzeigt: da
 
 - Windows 10/11 (x64).
 - Claude Code ab 2.1.80 (liefert `rate_limits` in der Statusline) mit Git for Windows, das Claude Code ohnehin braucht.
-- Kein .NET nötig: die Exe ist self-contained.
+- Für das ZIP ist kein .NET nötig, die Laufzeit steckt in der Exe. Nur die kleine Exe braucht die [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ## Installation
 
-1. Exe bauen: `.\scripts\publish.ps1` erzeugt `artifacts\claude-usage-overlay.exe` (rund 165 MB, eine Datei).
+1. Eine Variante von [Releases](https://github.com/dixus/claude-usage-overlay/releases/latest) herunterladen oder mit `.\scripts\publish.ps1` selbst nach `artifacts\` bauen:
+
+   | Datei | Größe | Für wen |
+   |---|---|---|
+   | `claude-usage-overlay.zip` | 67 MB, entpackt 166 MB | Empfohlen: entpacken und starten, sonst nichts nötig |
+   | `claude-usage-overlay-small.exe` | 0,8 MB | Wer die .NET 10 Desktop Runtime (x64) hat; startet langsamer, was vor allem die Statusline betrifft |
+   | `claude-usage-overlay.exe` | 166 MB | Dieselbe Exe wie im ZIP, ungepackt |
+
 2. Exe an einen festen Ort legen, zum Beispiel `%LOCALAPPDATA%\Programs\ClaudeUsageOverlay\`, und starten. Wer in Claude Code angemeldet ist, sieht nach wenigen Sekunden die Werte: Das Overlay fragt alle 5 Minuten die Usage-Schnittstelle von Anthropic ab (siehe unten). Im Tray-Menü „Autostart mit Windows“ einschalten.
 3. Optional für Terminal-Nutzer, die Werte nach jeder Antwort sofort und ohne Netzwerkzugriff wollen:
 
