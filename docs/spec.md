@@ -67,11 +67,11 @@ Wenn bereits eine eigene Statusline konfiguriert ist, reicht `--statusline --wra
 
 ## Funktionale Anforderungen
 
-Das Overlay zeigt zwei Zeilen und bleibt über allen Fenstern sichtbar, ohne die Arbeit zu stören.
+Das Overlay zeigt je Limit eine Zeile und bleibt über allen Fenstern sichtbar, ohne die Arbeit zu stören.
 
 Anzeige:
 
-- Zeile 1: `5h`, Balken, Prozent, Restzeit im Format `2h 35m`
+- Zeile 1: `5h`, Balken, Prozent, Restzeit im Format `2h 35m`; entfällt, wenn die Quelle nur das 7-Tage-Fenster liefert (Ultra hat kein 5-Stunden-Limit, ergänzt 28.12.2026)
 - Zeile 2: `7d`, Balken, Prozent, Reset als Wochentag und Uhrzeit in lokaler Zeitzone (`Mi 08:30`)
 - Balkenfarbe: neutral unter 70 %, gelb ab 70 %, rot ab 90 %; Schwellen konfigurierbar
 - Daten älter als 10 Minuten: Anzeige abgedimmt plus Hinweis `vor 14 min`

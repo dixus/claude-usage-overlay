@@ -13,10 +13,14 @@ public enum BarLevel
 public sealed record WindowRow(string Label, double? Percent, string PercentText, string Detail, BarLevel Level, bool RunsOut = false, string? Forecast = null);
 
 /// <summary>Everything one block of the overlay draws, computed without any UI types so it can be tested.</summary>
+/// <param name="FiveHour">Null without data, and for plans without a 5-hour limit.</param>
 /// <param name="Title">Account label above the rows; null when only one account is in play.</param>
 public sealed record OverlayState(string? Message, WindowRow? FiveHour, WindowRow? SevenDay, bool Stale, string? AgeText, string? Title = null)
 {
     public bool HasData => Message is null;
+
+    /// <summary>The lines to draw, top to bottom.</summary>
+    public IReadOnlyList<WindowRow> Rows => new[] { FiveHour, SevenDay }.OfType<WindowRow>().ToList();
 }
 
 public static class DisplayModel
@@ -36,7 +40,8 @@ public static class DisplayModel
         var stale = age > TimeSpan.FromMinutes(config.StaleAfterMinutes);
         return new OverlayState(
             Message: null,
-            FiveHour: Row("5h", snapshot.FiveHour, now, config, resetsAt => TimeFormat.Remaining(resetsAt - now), fiveHourExhaustsAt),
+            // Ultra has no 5-hour limit: the endpoint answers null although the 7-day value is there.
+            FiveHour: snapshot.FiveHour is null ? null : Row("5h", snapshot.FiveHour, now, config, resetsAt => TimeFormat.Remaining(resetsAt - now), fiveHourExhaustsAt),
             SevenDay: Row("7d", snapshot.SevenDay, now, config, resetsAt => TimeFormat.WeekdayTime(resetsAt, timeZone), null),
             Stale: stale,
             AgeText: stale ? TimeFormat.Age(age) : null,
@@ -62,7 +67,7 @@ public static class DisplayModel
             return $"{brand}: {state.Message}";
         }
 
-        var text = $"{brand} · 5h {state.FiveHour?.PercentText ?? "–"} · 7d {state.SevenDay?.PercentText ?? "–"}";
+        var text = string.Join(" · ", state.Rows.Select(row => $"{row.Label} {row.PercentText}").Prepend(brand));
         return text.Length <= 63 ? text : text[..63];
     }
 

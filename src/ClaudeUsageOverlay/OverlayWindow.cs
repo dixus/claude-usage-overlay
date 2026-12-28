@@ -8,8 +8,8 @@ using ClaudeUsageOverlay.Core;
 namespace ClaudeUsageOverlay;
 
 /// <summary>
-/// The borderless, transparent, always-on-top window: one block per account (title, the 5h and 7d
-/// rows, an age footer), an optional token line and an optional activity chart. It only draws <see cref="OverlayState"/>s; the
+/// The borderless, transparent, always-on-top window: one block per account (title, one row
+/// per limit, an age footer), an optional token line and an optional activity chart. It only draws <see cref="OverlayState"/>s; the
 /// rules live in <see cref="DisplayModel"/> and <see cref="AccountViews"/>.
 /// </summary>
 internal sealed class OverlayWindow : Window
@@ -276,14 +276,13 @@ internal sealed class OverlayWindow : Window
         return brush;
     }
 
-    /// <summary>One account: the title, either the waiting message or the two rows, and the age footer.</summary>
+    /// <summary>One account: the title, either the waiting message or the rows, and the age footer.</summary>
     private sealed class BlockView
     {
         private readonly TextBlock title = Text(DimTextBrush);
         private readonly TextBlock message = Text(TextBrush);
         private readonly Grid rows = new();
-        private readonly RowView fiveHour;
-        private readonly RowView sevenDay;
+        private readonly List<RowView> rowViews = [];
         private readonly TextBlock footer = Text(DimTextBrush);
 
         public BlockView(bool spaced)
@@ -292,10 +291,6 @@ internal sealed class OverlayWindow : Window
             rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(BarWidth + 8) });
             rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
             rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
-            rows.RowDefinitions.Add(new RowDefinition());
-            rows.RowDefinitions.Add(new RowDefinition());
-            fiveHour = new RowView(rows, 0);
-            sevenDay = new RowView(rows, 1);
 
             title.FontSize = 10;
             title.Margin = new Thickness(0, 0, 0, 1);
@@ -320,10 +315,16 @@ internal sealed class OverlayWindow : Window
             message.Visibility = state.HasData ? Visibility.Collapsed : Visibility.Visible;
             message.Text = state.Message ?? "";
             rows.Visibility = state.HasData ? Visibility.Visible : Visibility.Collapsed;
-            if (state.HasData)
+            var models = state.Rows;
+            while (rowViews.Count < models.Count)
             {
-                fiveHour.Show(state.FiveHour!);
-                sevenDay.Show(state.SevenDay!);
+                rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                rowViews.Add(new RowView(rows, rowViews.Count));
+            }
+
+            for (var index = 0; index < rowViews.Count; index++)
+            {
+                rowViews[index].Show(index < models.Count ? models[index] : null);
             }
 
             rows.Opacity = state.Stale ? 0.45 : 1;
@@ -335,13 +336,14 @@ internal sealed class OverlayWindow : Window
     private sealed class RowView
     {
         private readonly TextBlock label = Text(TextBrush);
+        private readonly Border track;
         private readonly Border fill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2) };
         private readonly TextBlock percent = Text(TextBrush);
         private readonly TextBlock detail = Text(DimTextBrush);
 
         public RowView(Grid grid, int row)
         {
-            var track = new Border { Background = TrackBrush, CornerRadius = new CornerRadius(2), Width = BarWidth, Height = 7, Child = fill, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 8, 0) };
+            track = new Border { Background = TrackBrush, CornerRadius = new CornerRadius(2), Width = BarWidth, Height = 7, Child = fill, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 8, 0) };
             percent.TextAlignment = TextAlignment.Right;
             percent.Margin = new Thickness(0, 0, 6, 0);
             label.Margin = new Thickness(0, 1, 0, 1);
@@ -351,8 +353,15 @@ internal sealed class OverlayWindow : Window
             Place(grid, detail, row, 3);
         }
 
-        public void Show(WindowRow model)
+        /// <summary>Null hides the row; its grid row then has no height.</summary>
+        public void Show(WindowRow? model)
         {
+            label.Visibility = track.Visibility = percent.Visibility = detail.Visibility = model is null ? Visibility.Collapsed : Visibility.Visible;
+            if (model is null)
+            {
+                return;
+            }
+
             label.Text = model.Label;
             percent.Text = model.PercentText;
             detail.Text = model.Detail;

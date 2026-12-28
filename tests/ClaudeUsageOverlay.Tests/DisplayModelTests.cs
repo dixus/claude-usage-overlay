@@ -116,12 +116,22 @@ public class DisplayModelTests
     }
 
     [Fact]
-    public void MissingWindow_HasNoBarAndIsNotShownAsZero()
+    public void MissingFiveHourWindow_HasNoRow()
     {
         var state = DisplayModel.Build(Snapshot(null, new UsageWindow(30, Now.AddDays(1))), Now, new OverlayConfig(), Berlin);
 
-        Assert.Null(state.FiveHour!.Percent);
-        Assert.Equal("–", state.FiveHour.PercentText);
+        Assert.True(state.HasData);
+        Assert.Null(state.FiveHour);
+        Assert.Equal(30, state.SevenDay!.Percent);
+        Assert.Equal("Claude Usage · 7d 30 %", DisplayModel.Tooltip(state));
+    }
+
+    [Fact]
+    public void MissingSevenDayWindow_HasNoBarAndIsNotShownAsZero()
+    {
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null), Now, new OverlayConfig(), Berlin);
+
+        Assert.Equal(new WindowRow("7d", null, "–", "keine Daten", BarLevel.Normal), state.SevenDay);
     }
 
     [Fact]

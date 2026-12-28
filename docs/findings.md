@@ -101,6 +101,13 @@ Geprüft am 19.12.2026 an den letzten 60 Transkripten dieses Rechners (Claude Co
 - `.claude.json` hält je Projekt nur `lastLinesAdded` und `lastLinesRemoved` der letzten Session; als Verlauf unbrauchbar. Die Admin-API von Anthropic liefert dieselben Zahlen je Nutzer und Tag, aber nur für Team- und Enterprise-Organisationen mit Admin-Schlüssel.
 - Stichprobe über 40 Transkripte: 806 Änderungen, 5.793 Zeilen hinzugefügt, 2.531 entfernt. Änderungen per Shell-Befehl sind nicht enthalten.
 
+## 12. Ultra ohne 5-Stunden-Limit
+
+Geprüft am 28.12.2026 mit Claude Code 2.1.353 an der Endpoint-Antwort, die Claude Code selbst in `.claude.json` zwischenspeichert (Ultra, Rate-Limit-Tier `default_claude_max_20x`).
+
+- `five_hour` ist `null`, und in `limits[]` fehlt der Eintrag `kind: "session"`. Beim Team-Konto (Abschnitt 3) lieferte ein inaktives Fenster dagegen `utilization: 0`. `null` neben einem vorhandenen `seven_day` heißt also: kein 5-Stunden-Limit.
+- Laut Presseberichten hat Anthropic das Limit Ende Oktober 2026 für verifizierte Ultra-Konten gestrichen. Eine offizielle Seite dazu wurde nicht gefunden.
+
 ## Ergebnis
 
 Beide Quellen liefern Werte für dieses Konto. Die Arbeit geht über Phase 0 hinaus. Die Spec ist in `docs/spec.md` an die Befunde angepasst.
