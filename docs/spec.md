@@ -26,12 +26,12 @@ Nicht im Umfang:
 
 Die Limits kommen aus zwei Quellen: der Statusline von Claude Code und dem inoffiziellen Usage-Endpoint. Anthropic bietet dafür keine dokumentierte öffentliche API.
 
-Ursprünglich war die Statusline die Hauptquelle und der Endpoint ein abschaltbarer Fallback. Seit dem 19.12.2026 ist der Endpoint **standardmäßig an**: Die VS-Code-Erweiterung von Claude Code zeigt keine Statusline und führt das Kommando nach allem, was bekannt ist, auch nicht aus (Feature-Request anthropics/claude-code#20207, als „not planned“ geschlossen). Wer Claude Code im VS-Code-Panel nutzt, bekäme sonst nie Werte. Die Statusline bleibt die genauere Quelle für Terminal-Nutzer: Sie liefert nach jeder Antwort sofort und ohne Netzwerkzugriff; solange sie liefert, fragt der Poller nicht.
+Ursprünglich war die Statusline die Hauptquelle und der Endpoint ein abschaltbarer Fallback. Seit dem 19.12.2026 ist der Endpoint **standardmäßig an**: Die VS-Code-Erweiterung von Claude Code zeigt keine Statusline und führt das Kommando nach allem, was bekannt ist, auch nicht aus (Feature-Request anthropics/claude-code#20207, als „not planned“ geschlossen). Wer Claude Code im VS-Code-Panel nutzt, bekäme sonst nie Werte. Die Statusline bleibt die genauere Quelle für Terminal-Nutzer: Sie liefert nach jeder Antwort sofort und ohne Netzwerkzugriff; solange sie liefert, fragt der Poller nicht. Ausnahme (28.12.2026): Ist für das Konto ein Wochenlimit je Modell bekannt, das die Statusline nicht liefert, fragt er weiter alle 5 Minuten.
 
 | Quelle | Liefert | Status | Einsatz |
 | --- | --- | --- | --- |
 | Statusline-JSON, Feld `rate_limits` | `five_hour` und `seven_day`, je `used_percentage` und `resets_at` (Epoch-Sekunden) | Offiziell, laut Changelog seit Claude Code 2.1.80 | Primärquelle |
-| `GET https://api.anthropic.com/api/oauth/usage` | `five_hour`, `seven_day` (teils auch `seven_day_opus`, `seven_day_sonnet`, `extra_usage`), je `utilization` (0–100) und `resets_at` (ISO-String, `null` bei inaktivem Fenster) | Inoffiziell, undokumentiert | Fallback, standardmäßig aus |
+| `GET https://api.anthropic.com/api/oauth/usage` | `five_hour`, `seven_day` (teils auch `seven_day_opus`, `seven_day_sonnet`, `extra_usage`), Wochenlimits je Modell in `limits[]`, je `utilization` (0–100) und `resets_at` (ISO-String, `null` bei inaktivem Fenster) | Inoffiziell, undokumentiert | Fallback, standardmäßig aus |
 | JSONL-Logs unter `~/.claude/projects/` | Input-, Output- und Cache-Tokens je Nachricht; Patches ausgeführter Dateiänderungen | Lokale Dateien, Format nicht garantiert | Nur Token- und Zeilen-Zähler (Phase 4) |
 
 Der Fallback-Aufruf braucht zwei Header: `Authorization: Bearer <OAuth-Token>` und `anthropic-beta: oauth-2025-04-20`. Das Token legt Claude Code beim Login lokal ab, unter Windows in `%USERPROFILE%\.claude\.credentials.json`, Feld `claudeAiOauth.accessToken`, Ablauf in `claudeAiOauth.expiresAt` (Epoch-Millisekunden); siehe `docs/findings.md`.
@@ -46,7 +46,7 @@ Eine einzige ausführbare Datei (`claude-usage-overlay.exe`) arbeitet in zwei Mo
    Eine Payload ohne `rate_limits` lässt die Cache-Datei unverändert, damit ein Session-Start die Werte der vorigen Session nicht löscht.
 2. **Cache-Dateien**: `%LOCALAPPDATA%\ClaudeUsageOverlay\usage.json` hält den Stand der aktiven Session; daneben liegt je bekanntem Konto eine Kopie `usage.<organizationUuid>.json` (siehe „Konten“). Diese Dateien sind die einzige Schnittstelle zwischen beiden Modi.
 3. **Overlay-Modus** (Standard ohne Argument): WPF-Fenster, das die Cache-Datei per File-Watcher beobachtet und neu zeichnet. Der Countdown läuft lokal im Sekundentakt, ohne neue Daten zu holen.
-4. **Fallback-Poller** (standardmäßig an, im Tray abschaltbar): Thread im Overlay-Modus, der den OAuth-Endpoint abfragt, wenn die Cache-Datei älter als 5 Minuten ist, und das Ergebnis in dieselbe Datei schreibt.
+4. **Fallback-Poller** (standardmäßig an, im Tray abschaltbar): Thread im Overlay-Modus, der den OAuth-Endpoint abfragt, wenn der älteste Wert der Cache-Datei älter als 5 Minuten ist, und das Ergebnis in dieselbe Datei schreibt.
 
 Schema der Cache-Datei:
 
@@ -57,11 +57,14 @@ Schema der Cache-Datei:
   "fetched_at": "2026-12-19T08:40:00Z",
   "five_hour": { "used_pct": 42.0, "resets_at": "2026-12-19T11:00:00Z" },
   "seven_day": { "used_pct": 14.0, "resets_at": "2026-12-23T07:30:00Z" },
-  "account": { "id": "<organizationUuid>", "plan": "Ultra", "organization": "…" }
+  "account": { "id": "<organizationUuid>", "plan": "Ultra", "organization": "…" },
+  "scoped": [{ "label": "Fable", "used_pct": 94.9, "resets_at": "2026-12-23T07:30:00Z", "fetched_at": "2026-12-19T08:38:00Z" }]
 }
 ```
 
 `source` ist `statusline` oder `oauth`. `account` benennt die Organisation, mit der Claude Code beim Schreiben angemeldet war; ist sie nicht lesbar, ist das Feld `null`, und es entsteht keine Konto-Kopie. Fehlt ein Fenster in der Quelle, wird es als `null` geschrieben, nicht als 0. Ein inaktives Fenster (Prozent vorhanden, `resets_at` fehlt) wird mit `"resets_at": null` geschrieben und ohne Countdown angezeigt.
+
+`scoped` hält die Wochenlimits je Modell (`null`, wenn keins bekannt ist), mit eigenem `fetched_at`: Nur der Endpoint liefert sie. Der Statusline-Modus übernimmt sie aus der Kopie desselben Kontos; ohne bekanntes Konto schreibt er `null`.
 
 Wenn bereits eine eigene Statusline konfiguriert ist, reicht `--statusline --wrap "<bestehendes Kommando>"` stdin an dieses Kommando durch und gibt dessen Ausgabe unverändert zurück. Claude Code führt Statusline-Kommandos unter Windows über Git Bash aus; `--wrap` startet das bestehende Kommando deshalb ebenfalls über Git Bash (Rückfall `cmd.exe`).
 
@@ -73,6 +76,7 @@ Anzeige:
 
 - Zeile 1: `5h`, Balken, Prozent, Restzeit im Format `2h 35m`; entfällt, wenn die Quelle nur das 7-Tage-Fenster liefert (Ultra hat kein 5-Stunden-Limit, ergänzt 28.12.2026)
 - Zeile 2: `7d`, Balken, Prozent, Reset als Wochentag und Uhrzeit in lokaler Zeitzone (`Mi 08:30`)
+- Darunter je Modell mit eigenem Wochenlimit eine Zeile wie `7d`, beschriftet mit dem Modellnamen aus der Antwort (`Fable`); entfällt, wenn der Wert mehr als `stale_after_minutes` älter ist als die übrigen
 - Balkenfarbe: neutral unter 70 %, gelb ab 70 %, rot ab 90 %; Schwellen konfigurierbar
 - Daten älter als 10 Minuten: Anzeige abgedimmt plus Hinweis `vor 14 min`
 - Keine Daten vorhanden: Text `Warte auf Claude Code`, keine 0-%-Balken

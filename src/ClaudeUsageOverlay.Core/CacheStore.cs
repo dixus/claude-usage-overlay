@@ -24,6 +24,9 @@ public sealed class CacheStore(string path)
     /// <summary>Returns the cached snapshot, or null when the file is missing, corrupt or of an unknown schema.</summary>
     public UsageSnapshot? TryRead() => TryRead(Path);
 
+    /// <summary>The last snapshot of one account, or null when there is none.</summary>
+    public UsageSnapshot? TryReadAccount(string id) => TryRead(AccountFile(id));
+
     /// <summary>The last snapshot of every known account. Files that do not parse or do not match their name are skipped.</summary>
     public IReadOnlyList<UsageSnapshot> ReadAccounts()
     {

@@ -2,7 +2,7 @@
 
 *English summary: a small Windows overlay that always shows how much of your Claude subscription is used (5-hour and 7-day window, percent and time to reset), switchable between accounts, with an optional token counter. German interface. Download the latest version from [Releases](https://github.com/dixus/claude-usage-overlay/releases/latest); the story behind it is on [ledgerofchance.com/behind-the-scenes.html](https://ledgerofchance.com/behind-the-scenes.html).*
 
-Kleines Windows-Overlay, das den Verbrauch des Claude-Abos dauerhaft anzeigt: das 5-Stunden-Fenster und das 7-Tage-Fenster, jeweils mit Prozent und Zeit bis zum Reset. Konten ohne 5-Stunden-Limit (Ultra) zeigen nur das 7-Tage-Fenster. Die Werte kommen aus der Statusline von Claude Code; wer mit mehreren Konten arbeitet, schaltet die Anzeige zwischen ihnen um.
+Kleines Windows-Overlay, das den Verbrauch des Claude-Abos dauerhaft anzeigt: das 5-Stunden-Fenster und das 7-Tage-Fenster, jeweils mit Prozent und Zeit bis zum Reset. Konten ohne 5-Stunden-Limit (Ultra) zeigen nur das 7-Tage-Fenster. Gilt für ein Modell ein eigenes Wochenlimit (zum Beispiel Fable), bekommt es eine weitere Zeile; diesen Wert liefert nur die Abfrage bei api.anthropic.com. Die Werte kommen aus der Statusline von Claude Code; wer mit mehreren Konten arbeitet, schaltet die Anzeige zwischen ihnen um.
 
 ## Voraussetzungen
 
@@ -73,7 +73,7 @@ Das Konto wird aus Claude Codes Zustandsdatei `.claude.json` gelesen (nur das Ob
 
 ## Abfrage bei Anthropic (Standardquelle, inoffiziell)
 
-Standardmäßig an, im Tray-Menü abschaltbar; der erste Start weist mit einer Tray-Meldung darauf hin. Das Overlay fragt `https://api.anthropic.com/api/oauth/usage` mit dem Token von Claude Code ab, sobald die Statusline länger als 5 Minuten nichts geliefert hat, also auch zwischen Sessions und im VS-Code-Panel. Das Token wird unmittelbar vor dem Aufruf aus `.credentials.json` gelesen, nie gespeichert und nie erneuert. Höchstens ein Aufruf alle 5 Minuten; bei 429 oder 5xx wartet das Overlay bis zu 30 Minuten, bei einer unverständlichen Antwort schaltet es die Abfrage bis zum Neustart ab. Der Endpoint ist von Anthropic nicht dokumentiert, die Nutzung des Tokens außerhalb von Claude Code nicht ausdrücklich freigegeben.
+Standardmäßig an, im Tray-Menü abschaltbar; der erste Start weist mit einer Tray-Meldung darauf hin. Das Overlay fragt `https://api.anthropic.com/api/oauth/usage` mit dem Token von Claude Code ab, sobald die Statusline länger als 5 Minuten nichts geliefert hat, also auch zwischen Sessions und im VS-Code-Panel. Ist für das Konto ein Wochenlimit je Modell bekannt, fragt es auch bei laufender Statusline alle 5 Minuten, weil sie diesen Wert nicht enthält. Das Token wird unmittelbar vor dem Aufruf aus `.credentials.json` gelesen, nie gespeichert und nie erneuert. Höchstens ein Aufruf alle 5 Minuten; bei 429 oder 5xx wartet das Overlay bis zu 30 Minuten, bei einer unverständlichen Antwort schaltet es die Abfrage bis zum Neustart ab. Der Endpoint ist von Anthropic nicht dokumentiert, die Nutzung des Tokens außerhalb von Claude Code nicht ausdrücklich freigegeben.
 
 ## Token-Zähler
 

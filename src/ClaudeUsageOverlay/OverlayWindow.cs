@@ -87,6 +87,8 @@ internal sealed class OverlayWindow : Window
         };
 
         var panel = new StackPanel { MinWidth = 204 };
+        // Model names widen the label column; the bars of all blocks stay aligned.
+        Grid.SetIsSharedSizeScope(blocks, true);
         panel.Children.Add(blocks);
         panel.Children.Add(tokens);
         panel.Children.Add(lines);
@@ -287,7 +289,7 @@ internal sealed class OverlayWindow : Window
 
         public BlockView(bool spaced)
         {
-            rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+            rows.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 20, SharedSizeGroup = "Label" });
             rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(BarWidth + 8) });
             rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
             rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
@@ -346,7 +348,7 @@ internal sealed class OverlayWindow : Window
             track = new Border { Background = TrackBrush, CornerRadius = new CornerRadius(2), Width = BarWidth, Height = 7, Child = fill, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 8, 0) };
             percent.TextAlignment = TextAlignment.Right;
             percent.Margin = new Thickness(0, 0, 6, 0);
-            label.Margin = new Thickness(0, 1, 0, 1);
+            label.Margin = new Thickness(0, 1, 6, 1);
             Place(grid, label, row, 0);
             Place(grid, track, row, 1);
             Place(grid, percent, row, 2);

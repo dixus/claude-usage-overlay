@@ -127,6 +127,26 @@ public class DisplayModelTests
     }
 
     [Fact]
+    public void ModelLimit_IsARowBelowTheWeek()
+    {
+        var snapshot = Snapshot(null, new UsageWindow(88, Now.AddDays(1))) with { Scoped = [new ScopedWindow("Fable", 94.9, Now.AddDays(1), Now.AddMinutes(-6))] };
+
+        var state = DisplayModel.Build(snapshot, Now, new OverlayConfig(), Berlin);
+
+        Assert.Equal(["7d", "Fable"], state.Rows.Select(row => row.Label));
+        Assert.Equal(new WindowRow("Fable", 94.9, "95 %", "Di 09:25", BarLevel.Critical), state.Rows[1]);
+        Assert.Equal("Claude Usage · 7d 88 % · Fable 95 %", DisplayModel.Tooltip(state));
+    }
+
+    [Fact]
+    public void ModelLimitMuchOlderThanTheSnapshot_IsLeftOut()
+    {
+        var snapshot = Snapshot(null, new UsageWindow(88, Now.AddDays(1)), Now) with { Scoped = [new ScopedWindow("Fable", 95, Now.AddDays(1), Now.AddMinutes(-11))] };
+
+        Assert.Equal(["7d"], DisplayModel.Build(snapshot, Now, new OverlayConfig(), Berlin).Rows.Select(row => row.Label));
+    }
+
+    [Fact]
     public void MissingSevenDayWindow_HasNoBarAndIsNotShownAsZero()
     {
         var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null), Now, new OverlayConfig(), Berlin);

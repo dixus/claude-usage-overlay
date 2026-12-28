@@ -27,6 +27,40 @@ public class OAuthUsageParserTests
         Assert.Equal(new UsageWindow(37, new DateTimeOffset(2026, 12, 21, 8, 0, 0, TimeSpan.Zero)), snapshot.SevenDay);
     }
 
+    [Fact]
+    public void UltraAnswer_HasNoFiveHourWindowButAModelLimit()
+    {
+        var snapshot = OAuthUsageParser.TryParse(Fixtures.Read("oauth-usage-ultra.json"), Now);
+
+        Assert.Null(snapshot!.FiveHour);
+        Assert.Equal(87.4, snapshot.SevenDay!.UsedPct);
+        Assert.Equal([new ScopedWindow("Fable", 94.9, new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero), Now)], snapshot.Scoped);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    [InlineData("[null, 1, {}]")]
+    [InlineData("[{\"kind\":\"weekly_scoped\",\"percent\":5,\"scope\":null}]")]
+    [InlineData("[{\"kind\":\"weekly_scoped\",\"percent\":5,\"scope\":{\"model\":{\"display_name\":\"\"}}}]")]
+    [InlineData("[{\"kind\":\"weekly_scoped\",\"scope\":{\"model\":{\"display_name\":\"Fable\"}}}]")]
+    public void UnusableLimits_DoNotSpoilTheWindows(string limits)
+    {
+        var snapshot = OAuthUsageParser.TryParse($"{{\"seven_day\":{{\"utilization\":37}},\"limits\":{limits}}}", Now);
+
+        Assert.Equal(37, snapshot!.SevenDay!.UsedPct);
+        Assert.Null(snapshot.Scoped);
+    }
+
+    [Fact]
+    public void ModelLimitWithoutPreciseField_UsesTheRoundedPercent()
+    {
+        var snapshot = OAuthUsageParser.TryParse("{\"seven_day\":{\"utilization\":37},\"limits\":[{\"kind\":\"weekly_scoped\",\"percent\":95,\"scope\":{\"model\":{\"display_name\":\"Fable\"}}}]}", Now);
+
+        Assert.Equal([new ScopedWindow("Fable", 95, null, Now)], snapshot!.Scoped);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("not json")]

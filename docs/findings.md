@@ -107,6 +107,8 @@ Geprüft am 28.12.2026 mit Claude Code 2.1.353 an der Endpoint-Antwort, die Clau
 
 - `five_hour` ist `null`, und in `limits[]` fehlt der Eintrag `kind: "session"`. Beim Team-Konto (Abschnitt 3) lieferte ein inaktives Fenster dagegen `utilization: 0`. `null` neben einem vorhandenen `seven_day` heißt also: kein 5-Stunden-Limit.
 - Laut Presseberichten hat Anthropic das Limit Ende Oktober 2026 für verifizierte Ultra-Konten gestrichen. Eine offizielle Seite dazu wurde nicht gefunden.
+- Das Wochenlimit für ein einzelnes Modell steht nur in `limits[]`: `kind: "weekly_scoped"`, `scope.model.display_name` („Fable“), `percent`, `percent_precise`, `resets_at`. Die Felder `seven_day_opus` und `seven_day_sonnet` sind `null`. Es kann enger sein als das allgemeine Limit (hier 94,9 % gegen 87,4 %).
+- Die aufgezeichneten Statusline-Payloads enthalten kein Limit je Modell.
 
 ## Ergebnis
 

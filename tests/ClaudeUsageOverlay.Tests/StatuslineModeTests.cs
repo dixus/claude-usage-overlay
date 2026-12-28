@@ -56,6 +56,25 @@ public class StatuslineModeTests
         Assert.True(File.Exists(cache.AccountFile(ClaudeState.OrganizationId)));
     }
 
+    [Theory]
+    [InlineData(ClaudeState.OrganizationId, true)]
+    [InlineData("other-org", false)]
+    public void ModelLimit_IsKeptFromTheSameAccountOnly(string cachedAccount, bool kept)
+    {
+        using var directories = new TempDirectories();
+        ClaudeState.Write(directories.Paths, plan: "Ultra");
+        var cache = new CacheStore(directories.Paths.CacheFile);
+        var fable = new ScopedWindow("Fable", 95, Now.AddDays(1), Now.AddMinutes(-3));
+        cache.Write(new UsageSnapshot(1, "oauth", Now.AddMinutes(-3), null, new UsageWindow(88, Now.AddDays(1)), new AccountInfo(cachedAccount, null, null), [fable]));
+
+        Run(directories, Fixtures.Read("statusline-with-rate-limits.json"));
+
+        var snapshot = cache.TryRead()!;
+        Assert.Equal("statusline", snapshot.Source);
+        Assert.Equal(kept ? [fable] : null, snapshot.Scoped);
+        Assert.Equal(kept ? Now.AddMinutes(-3) : Now, snapshot.OldestValueAt);
+    }
+
     [Fact]
     public void HalfWrittenStateFile_StillYieldsALineAndAnUntaggedSnapshot()
     {

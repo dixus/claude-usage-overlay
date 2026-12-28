@@ -128,7 +128,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
             if (config.FallbackEnabled)
             {
                 // Runs on the thread pool; the cache write comes back through the file watcher.
-                _ = fallback.PollIfDueAsync(snapshot?.FetchedAt);
+                _ = fallback.PollIfDueAsync(snapshot?.OldestValueAt);
             }
 
             if (config.TokenCounterEnabled || config.LineCounterEnabled)

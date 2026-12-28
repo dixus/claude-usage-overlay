@@ -19,7 +19,9 @@ public sealed class StatuslineMode(CacheStore cache, IShellRunner shell, TimePro
             if (snapshot is not null)
             {
                 // Which organisation the session is signed in to; unknown only means no per-account copy.
-                snapshot = snapshot with { Account = AccountIdentity.TryRead(claudeStateFile) };
+                var account = AccountIdentity.TryRead(claudeStateFile);
+                // The payload has no limits per model; keep the last known ones of the same account.
+                snapshot = snapshot with { Account = account, Scoped = account is null ? null : cache.TryReadAccount(account.Id)?.Scoped };
                 cache.Write(snapshot);
             }
         }

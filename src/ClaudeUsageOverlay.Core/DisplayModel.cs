@@ -14,13 +14,14 @@ public sealed record WindowRow(string Label, double? Percent, string PercentText
 
 /// <summary>Everything one block of the overlay draws, computed without any UI types so it can be tested.</summary>
 /// <param name="FiveHour">Null without data, and for plans without a 5-hour limit.</param>
+/// <param name="Scoped">Weekly limits per model; null for none.</param>
 /// <param name="Title">Account label above the rows; null when only one account is in play.</param>
-public sealed record OverlayState(string? Message, WindowRow? FiveHour, WindowRow? SevenDay, bool Stale, string? AgeText, string? Title = null)
+public sealed record OverlayState(string? Message, WindowRow? FiveHour, WindowRow? SevenDay, bool Stale, string? AgeText, string? Title = null, IReadOnlyList<WindowRow>? Scoped = null)
 {
     public bool HasData => Message is null;
 
     /// <summary>The lines to draw, top to bottom.</summary>
-    public IReadOnlyList<WindowRow> Rows => new[] { FiveHour, SevenDay }.OfType<WindowRow>().ToList();
+    public IReadOnlyList<WindowRow> Rows => new[] { FiveHour, SevenDay }.Concat(Scoped ?? []).OfType<WindowRow>().ToList();
 }
 
 public static class DisplayModel
@@ -38,6 +39,8 @@ public static class DisplayModel
 
         var age = now - snapshot.FetchedAt;
         var stale = age > TimeSpan.FromMinutes(config.StaleAfterMinutes);
+        // Kept by the statusline from an earlier answer; without a newer one it no longer fits the other values.
+        var scoped = (snapshot.Scoped ?? []).Where(window => snapshot.FetchedAt - window.FetchedAt <= TimeSpan.FromMinutes(config.StaleAfterMinutes));
         return new OverlayState(
             Message: null,
             // Ultra has no 5-hour limit: the endpoint answers null although the 7-day value is there.
@@ -45,7 +48,8 @@ public static class DisplayModel
             SevenDay: Row("7d", snapshot.SevenDay, now, config, resetsAt => TimeFormat.WeekdayTime(resetsAt, timeZone), null),
             Stale: stale,
             AgeText: stale ? TimeFormat.Age(age) : null,
-            Title: title);
+            Title: title,
+            Scoped: scoped.Select(window => Row(window.Label, new UsageWindow(window.UsedPct, window.ResetsAt), now, config, resetsAt => TimeFormat.WeekdayTime(resetsAt, timeZone), null)).ToList());
     }
 
     /// <summary>One state per account block, in the order the blocks are drawn.</summary>
