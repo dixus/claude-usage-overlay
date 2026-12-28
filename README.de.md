@@ -21,7 +21,7 @@ Die Exe ist nicht signiert, Windows SmartScreen warnt deshalb beim ersten Start.
    | Datei | Größe | Für wen |
    |---|---|---|
    | `claude-usage-overlay.zip` | 67 MB, entpackt 166 MB | Empfohlen: entpacken und starten, sonst nichts nötig |
-   | `claude-usage-overlay-small.exe` | 0,8 MB | Wer die .NET 10 Desktop Runtime (x64) hat; startet langsamer, was vor allem die Statusline betrifft |
+   | `claude-usage-overlay-small.exe` | 0,9 MB | Wer die .NET 10 Desktop Runtime (x64) hat; startet langsamer, was vor allem die Statusline betrifft |
    | `claude-usage-overlay.exe` | 166 MB | Dieselbe Exe wie im ZIP, ungepackt |
 
 2. Exe an einen festen Ort legen, zum Beispiel `%LOCALAPPDATA%\Programs\ClaudeUsageOverlay\`, und starten. Wer in Claude Code angemeldet ist, sieht nach wenigen Sekunden die Werte: Das Overlay fragt alle 5 Minuten die Usage-Schnittstelle von Anthropic ab (siehe unten). Im Tray-Menü „Autostart mit Windows“ einschalten.

@@ -36,7 +36,7 @@ This is a private project, not affiliated with Anthropic.
    | File | Size | For whom |
    |---|---|---|
    | `claude-usage-overlay.zip` | 67 MB, 166 MB unpacked | Recommended: unpack and start, nothing else needed |
-   | `claude-usage-overlay-small.exe` | 0.8 MB | If you have the .NET 10 Desktop Runtime (x64); starts more slowly, which mostly affects the statusline |
+   | `claude-usage-overlay-small.exe` | 0.9 MB | If you have the .NET 10 Desktop Runtime (x64); starts more slowly, which mostly affects the statusline |
    | `claude-usage-overlay.exe` | 166 MB | The same exe as in the ZIP, not packed |
 
 2. Put the exe somewhere permanent, for example `%LOCALAPPDATA%\Programs\ClaudeUsageOverlay\`, and start it. If you are signed in to Claude Code, the values appear within seconds. Switch on "Start with Windows" in the tray menu if you like.
