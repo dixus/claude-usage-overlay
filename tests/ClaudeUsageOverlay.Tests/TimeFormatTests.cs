@@ -24,8 +24,8 @@ public class TimeFormatTests
         var berlin = TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
 
         // 2026-12-23 07:30 UTC is a Wednesday, 08:30 in Berlin.
-        Assert.Equal("Mi 08:30", TimeFormat.WeekdayTime(new DateTimeOffset(2026, 12, 23, 7, 30, 0, TimeSpan.Zero), berlin));
-        Assert.Equal("Do 00:30", TimeFormat.WeekdayTime(new DateTimeOffset(2026, 12, 23, 23, 30, 0, TimeSpan.Zero), berlin));
+        Assert.Equal("Mi 08:30", TimeFormat.WeekdayTime(new DateTimeOffset(2026, 12, 23, 7, 30, 0, TimeSpan.Zero), berlin, Texts.German));
+        Assert.Equal("Do 00:30", TimeFormat.WeekdayTime(new DateTimeOffset(2026, 12, 23, 23, 30, 0, TimeSpan.Zero), berlin, Texts.German));
     }
 
     [Theory]
@@ -34,6 +34,6 @@ public class TimeFormatTests
     [InlineData(3000, "vor 2 d")]
     public void Age(double minutes, string expected)
     {
-        Assert.Equal(expected, TimeFormat.Age(TimeSpan.FromMinutes(minutes)));
+        Assert.Equal(expected, TimeFormat.Age(TimeSpan.FromMinutes(minutes), Texts.German));
     }
 }

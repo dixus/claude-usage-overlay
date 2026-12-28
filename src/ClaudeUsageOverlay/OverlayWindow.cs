@@ -35,6 +35,7 @@ internal sealed class OverlayWindow : Window
     private readonly TextBlock activityPeak = Text(DimTextBrush);
     private readonly ActivityChart activityChart = new() { Height = 24, Margin = new Thickness(0, 3, 0, 0) };
     private ActivityDisplay? activityDisplay;
+    private Texts texts = Texts.English;
     private bool clickThrough;
 
     public OverlayWindow()
@@ -147,8 +148,9 @@ internal sealed class OverlayWindow : Window
         }
     }
 
-    public void Render(IReadOnlyList<OverlayState> states, TokenDisplay? tokenInfo, LineDisplay? lineInfo, ActivityDisplay? activity)
+    public void Render(IReadOnlyList<OverlayState> states, TokenDisplay? tokenInfo, LineDisplay? lineInfo, ActivityDisplay? activity, Texts language)
     {
+        texts = language;
         while (blockViews.Count < states.Count)
         {
             var view = new BlockView(spaced: blockViews.Count > 0);
@@ -208,19 +210,19 @@ internal sealed class OverlayWindow : Window
         {
             // Over the chart the tooltip names the bar, over the counts the working projects.
             var bar = activityChart.IsMouseOver ? activityChart.BarAt(Mouse.GetPosition(activityChart).X) : null;
-            activityPanel.ToolTip = bar?.Description ?? string.Join(Environment.NewLine, activityDisplay?.Details ?? []);
+            activityPanel.ToolTip = bar?.Describe(texts) ?? string.Join(Environment.NewLine, activityDisplay?.Details ?? []);
         };
 
         static Border Swatch(Brush brush) => new() { Width = 7, Height = 7, CornerRadius = new CornerRadius(2), Background = brush, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
     }
 
-    private static StackPanel TokenTable(TokenDisplay display) => Table(
-        display.Rows.Prepend(new TokenRow("", "Output", "Input", "Cache geschr.", "Cache gelesen"))
+    private StackPanel TokenTable(TokenDisplay display) => Table(
+        display.Rows.Prepend(texts.TokenHeader)
             .Select(row => new[] { row.Label, row.Output, row.Input, row.CacheWrite, row.CacheRead }),
         display.Note);
 
-    private static StackPanel LineTable(LineDisplay display) => Table(
-        display.Rows.Prepend(new LineRow("", "Hinzugefügt", "Entfernt", "Änderungen"))
+    private StackPanel LineTable(LineDisplay display) => Table(
+        display.Rows.Prepend(texts.LineHeader)
             .Select(row => new[] { row.Label, row.Added, row.Removed, row.Edits }),
         display.Note);
 

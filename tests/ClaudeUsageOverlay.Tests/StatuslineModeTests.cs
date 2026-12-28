@@ -21,7 +21,7 @@ public class StatuslineModeTests
     {
         var output = new StringWriter();
         var cache = new CacheStore(directories.Paths.CacheFile);
-        var mode = new StatuslineMode(cache, shell ?? new RecordingShell((_, _) => throw new InvalidOperationException()), new FixedClock(Now), directories.Paths.ClaudeStateFile);
+        var mode = new StatuslineMode(cache, shell ?? new RecordingShell((_, _) => throw new InvalidOperationException()), new FixedClock(Now), directories.Paths.ClaudeStateFile, () => Texts.German);
         var exitCode = mode.Run(new StringReader(payload), output, wrap);
         return (exitCode, output.ToString());
     }
@@ -175,8 +175,8 @@ public class StatuslineModeTests
     {
         var snapshot = new UsageSnapshot(1, "statusline", Now.AddHours(-6), new UsageWindow(80, Now.AddMinutes(-5)), new UsageWindow(30, Now.AddDays(2)));
 
-        Assert.Equal("7d 30% (2d 0h)", StatuslineMode.OwnLine(snapshot, Now));
-        Assert.Equal("Claude-Usage: zurückgesetzt?", StatuslineMode.OwnLine(snapshot with { SevenDay = null }, Now));
+        Assert.Equal("7d 30% (2d 0h)", StatuslineMode.OwnLine(snapshot, Now, () => Texts.German));
+        Assert.Equal("Claude-Usage: zurückgesetzt?", StatuslineMode.OwnLine(snapshot with { SevenDay = null }, Now, () => Texts.German));
     }
 
     [Fact]
@@ -184,6 +184,6 @@ public class StatuslineModeTests
     {
         var snapshot = new UsageSnapshot(1, "oauth", Now, new UsageWindow(0, null), new UsageWindow(99.6, Now.AddMinutes(90)));
 
-        Assert.Equal("5h 0% · 7d 100% (1h 30m)", StatuslineMode.OwnLine(snapshot, Now));
+        Assert.Equal("5h 0% · 7d 100% (1h 30m)", StatuslineMode.OwnLine(snapshot, Now, () => Texts.German));
     }
 }

@@ -26,15 +26,12 @@ public sealed record OverlayState(string? Message, WindowRow? FiveHour, WindowRo
 
 public static class DisplayModel
 {
-    public const string WaitingMessage = "Warte auf Claude Code";
-    public const string ResetPassed = "zurückgesetzt?";
-
     /// <param name="fiveHourExhaustsAt">Projected moment the 5-hour window hits 100 % (see <see cref="UsageTrend"/>); null without one.</param>
-    public static OverlayState Build(UsageSnapshot? snapshot, DateTimeOffset now, OverlayConfig config, TimeZoneInfo timeZone, string? title = null, DateTimeOffset? fiveHourExhaustsAt = null)
+    public static OverlayState Build(UsageSnapshot? snapshot, DateTimeOffset now, OverlayConfig config, TimeZoneInfo timeZone, Texts texts, string? title = null, DateTimeOffset? fiveHourExhaustsAt = null)
     {
         if (snapshot is null || (snapshot.FiveHour is null && snapshot.SevenDay is null))
         {
-            return new OverlayState(WaitingMessage, null, null, false, null, title);
+            return new OverlayState(texts.Waiting, null, null, false, null, title);
         }
 
         var age = now - snapshot.FetchedAt;
@@ -44,18 +41,18 @@ public static class DisplayModel
         return new OverlayState(
             Message: null,
             // Ultra has no 5-hour limit: the endpoint answers null although the 7-day value is there.
-            FiveHour: snapshot.FiveHour is null ? null : Row("5h", snapshot.FiveHour, now, config, resetsAt => TimeFormat.Remaining(resetsAt - now), fiveHourExhaustsAt),
-            SevenDay: Row("7d", snapshot.SevenDay, now, config, resetsAt => TimeFormat.WeekdayTime(resetsAt, timeZone), null),
+            FiveHour: snapshot.FiveHour is null ? null : Row("5h", snapshot.FiveHour, now, config, texts, resetsAt => TimeFormat.Remaining(resetsAt - now), fiveHourExhaustsAt),
+            SevenDay: Row("7d", snapshot.SevenDay, now, config, texts, resetsAt => TimeFormat.WeekdayTime(resetsAt, timeZone, texts), null),
             Stale: stale,
-            AgeText: stale ? TimeFormat.Age(age) : null,
+            AgeText: stale ? TimeFormat.Age(age, texts) : null,
             Title: title,
-            Scoped: scoped.Select(window => Row(window.Label, new UsageWindow(window.UsedPct, window.ResetsAt), now, config, resetsAt => TimeFormat.WeekdayTime(resetsAt, timeZone), null)).ToList());
+            Scoped: scoped.Select(window => Row(window.Label, new UsageWindow(window.UsedPct, window.ResetsAt), now, config, texts, resetsAt => TimeFormat.WeekdayTime(resetsAt, timeZone, texts), null)).ToList());
     }
 
     /// <summary>One state per account block, in the order the blocks are drawn.</summary>
     /// <param name="fiveHourExhaustsAt">Projection per snapshot; null for none.</param>
-    public static IReadOnlyList<OverlayState> BuildBlocks(IReadOnlyList<AccountBlock> blocks, DateTimeOffset now, OverlayConfig config, TimeZoneInfo timeZone, Func<UsageSnapshot, DateTimeOffset?>? fiveHourExhaustsAt = null) =>
-        blocks.Select(block => Build(block.Snapshot, now, config, timeZone, block.Title, block.Snapshot is { } snapshot ? fiveHourExhaustsAt?.Invoke(snapshot) : null)).ToList();
+    public static IReadOnlyList<OverlayState> BuildBlocks(IReadOnlyList<AccountBlock> blocks, DateTimeOffset now, OverlayConfig config, TimeZoneInfo timeZone, Texts texts, Func<UsageSnapshot, DateTimeOffset?>? fiveHourExhaustsAt = null) =>
+        blocks.Select(block => Build(block.Snapshot, now, config, timeZone, texts, block.Title, block.Snapshot is { } snapshot ? fiveHourExhaustsAt?.Invoke(snapshot) : null)).ToList();
 
     public static BarLevel LevelFor(double percent, OverlayConfig config) =>
         percent >= config.CriticalThreshold ? BarLevel.Critical
@@ -75,30 +72,30 @@ public static class DisplayModel
         return text.Length <= 63 ? text : text[..63];
     }
 
-    private static WindowRow Row(string label, UsageWindow? window, DateTimeOffset now, OverlayConfig config, Func<DateTimeOffset, string> resetText, DateTimeOffset? exhaustsAt)
+    private static WindowRow Row(string label, UsageWindow? window, DateTimeOffset now, OverlayConfig config, Texts texts, Func<DateTimeOffset, string> resetText, DateTimeOffset? exhaustsAt)
     {
         if (window is null)
         {
-            return new WindowRow(label, null, "–", "keine Daten", BarLevel.Normal);
+            return new WindowRow(label, null, "–", texts.NoData, BarLevel.Normal);
         }
 
         if (window.ResetsAt is { } passed && passed <= now)
         {
             // The old percentage no longer holds; do not show it as if it did.
-            return new WindowRow(label, null, "–", ResetPassed, BarLevel.Normal);
+            return new WindowRow(label, null, "–", texts.ResetPassed, BarLevel.Normal);
         }
 
-        var percentText = $"{Math.Round(window.UsedPct, MidpointRounding.AwayFromZero):0} %";
+        var percentText = texts.Percent(window.UsedPct);
         if (window.ResetsAt is not { } resetsAt)
         {
-            return new WindowRow(label, window.UsedPct, percentText, "inaktiv", LevelFor(window.UsedPct, config));
+            return new WindowRow(label, window.UsedPct, percentText, texts.Inactive, LevelFor(window.UsedPct, config));
         }
 
-        var (runsOut, forecast) = Forecast(resetsAt, exhaustsAt, now);
+        var (runsOut, forecast) = Forecast(resetsAt, exhaustsAt, now, texts);
         return new WindowRow(label, window.UsedPct, percentText, resetText(resetsAt), LevelFor(window.UsedPct, config), runsOut, forecast);
     }
 
-    private static (bool RunsOut, string? Forecast) Forecast(DateTimeOffset resetsAt, DateTimeOffset? exhaustsAt, DateTimeOffset now)
+    private static (bool RunsOut, string? Forecast) Forecast(DateTimeOffset resetsAt, DateTimeOffset? exhaustsAt, DateTimeOffset now, Texts texts)
     {
         if (exhaustsAt is not { } exhausts)
         {
@@ -108,7 +105,7 @@ public static class DisplayModel
         var until = TimeFormat.Remaining(exhausts - now);
         var reset = TimeFormat.Remaining(resetsAt - now);
         return exhausts < resetsAt
-            ? (true, $"Bei gleichem Tempo in {until} aufgebraucht, Reset erst in {reset}")
-            : (false, $"Bei gleichem Tempo reicht es bis zum Reset in {reset} (aufgebraucht wäre es in {until})");
+            ? (true, texts.RunsOutBeforeReset(until, reset))
+            : (false, texts.LastsUntilReset(until, reset));
     }
 }

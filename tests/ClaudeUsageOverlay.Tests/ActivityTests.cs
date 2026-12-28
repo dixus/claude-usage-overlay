@@ -113,19 +113,19 @@ public sealed class ActivityTests : IDisposable
                 [new ActiveSession("alpha", true, Now.AddMinutes(-21), 4), new ActiveSession("beta", false, null, 1)],
                 [new ActivityPeak(start.AddMinutes(-10), 3, 6), new ActivityPeak(start, 1, 5)]),
             Now,
-            TimeZoneInfo.Utc);
+            TimeZoneInfo.Utc, Texts.German);
 
         Assert.Equal(("1 Sitzung", "5 Subagents", "3 h max 9", 9), (display.Sessions, display.Subagents, display.Peak, display.Scale));
         Assert.Equal(["alpha · seit 21m · 4 Subagents", "beta · 1 Subagent"], display.Details);
         Assert.Equal(36, display.Bars.Count);
-        Assert.Equal("12:00–12:05: 1 Sitzung, 5 Subagents (Spitze)", display.Bars[^1].Description);
-        Assert.Equal("11:55–12:00: nicht aufgezeichnet", display.Bars[^2].Description);
+        Assert.Equal("12:00–12:05: 1 Sitzung, 5 Subagents (Spitze)", display.Bars[^1].Describe(Texts.German));
+        Assert.Equal("11:55–12:00: nicht aufgezeichnet", display.Bars[^2].Describe(Texts.German));
     }
 
     [Fact]
     public void Display_works_before_the_first_poll()
     {
-        var display = ActivityDisplay.Build(null, Now, TimeZoneInfo.Utc);
+        var display = ActivityDisplay.Build(null, Now, TimeZoneInfo.Utc, Texts.German);
 
         Assert.Equal("0 Sitzungen", display.Sessions);
         Assert.Equal(4, display.Scale);

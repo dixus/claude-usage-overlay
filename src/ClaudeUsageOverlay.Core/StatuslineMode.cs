@@ -4,7 +4,8 @@ namespace ClaudeUsageOverlay.Core;
 /// <c>--statusline [--wrap "&lt;command&gt;"]</c>: called by Claude Code with JSON on stdin.
 /// Updates the cache and prints one status line. Never fails: any error still yields a line and exit code 0.
 /// </summary>
-public sealed class StatuslineMode(CacheStore cache, IShellRunner shell, TimeProvider clock, string claudeStateFile)
+/// <param name="texts">Called only when a translated text is printed: it reads the config, and most calls do not need it.</param>
+public sealed class StatuslineMode(CacheStore cache, IShellRunner shell, TimeProvider clock, string claudeStateFile, Func<Texts> texts)
 {
     public const string FallbackLine = "Claude-Usage";
 
@@ -34,7 +35,7 @@ public sealed class StatuslineMode(CacheStore cache, IShellRunner shell, TimePro
         try
         {
             line = wrapCommand is null
-                ? OwnLine(snapshot ?? cache.TryRead(), clock.GetUtcNow())
+                ? OwnLine(snapshot ?? cache.TryRead(), clock.GetUtcNow(), texts)
                 : shell.Run(wrapCommand, payload);
         }
         catch (Exception)
@@ -56,11 +57,11 @@ public sealed class StatuslineMode(CacheStore cache, IShellRunner shell, TimePro
     }
 
     /// <summary><c>5h 42% (2h 35m) · 7d 14%</c>; windows whose reset has passed are left out.</summary>
-    public static string OwnLine(UsageSnapshot? snapshot, DateTimeOffset now)
+    public static string OwnLine(UsageSnapshot? snapshot, DateTimeOffset now, Func<Texts> texts)
     {
         if (snapshot is null)
         {
-            return $"{FallbackLine}: warte auf Daten";
+            return $"{FallbackLine}: {texts().StatuslineWaiting}";
         }
 
         var parts = new List<string>(2);
@@ -74,7 +75,7 @@ public sealed class StatuslineMode(CacheStore cache, IShellRunner shell, TimePro
             parts.Add($"7d {sevenDay}");
         }
 
-        return parts.Count == 0 ? $"{FallbackLine}: zurückgesetzt?" : string.Join(" · ", parts);
+        return parts.Count == 0 ? $"{FallbackLine}: {texts().ResetPassed}" : string.Join(" · ", parts);
     }
 
     private static string? Describe(UsageWindow? window, DateTimeOffset now)

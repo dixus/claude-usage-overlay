@@ -17,6 +17,7 @@ internal interface ITrayActions
     bool LineCounterEnabled { get; }
     bool ActivityEnabled { get; }
     double Opacity { get; }
+    string Language { get; }
     IReadOnlyList<(string Id, string Label)> KnownAccounts { get; }
     string AccountView { get; }
 
@@ -29,6 +30,7 @@ internal interface ITrayActions
     void SetActivity(bool enabled);
     void SetOpacity(double opacity);
     void SetAccountView(string view);
+    void SetLanguage(string language);
     void OpenSettings();
     void Exit();
 }
@@ -38,43 +40,53 @@ internal sealed class TrayIcon : IDisposable
     private readonly Forms.NotifyIcon icon;
     private readonly Icon image;
     private readonly ITrayActions actions;
+    private readonly Texts texts;
 
-    public TrayIcon(ITrayActions actions)
+    public TrayIcon(ITrayActions actions, Texts texts)
     {
         this.actions = actions;
+        this.texts = texts;
         image = DrawIcon();
         var menu = new Forms.ContextMenuStrip();
-        var toggle = new Forms.ToolStripMenuItem("Ein-/Ausblenden", null, (_, _) => actions.ToggleVisible()) { Font = new Font(Forms.Control.DefaultFont, FontStyle.Bold) };
-        var clickThrough = new Forms.ToolStripMenuItem("Klick-Durchlässigkeit", null, (_, _) => actions.SetClickThrough(!actions.ClickThrough));
-        var opacity = new Forms.ToolStripMenuItem("Deckkraft");
+        var toggle = new Forms.ToolStripMenuItem(texts.MenuToggle, null, (_, _) => actions.ToggleVisible()) { Font = new Font(Forms.Control.DefaultFont, FontStyle.Bold) };
+        var clickThrough = new Forms.ToolStripMenuItem(texts.MenuClickThrough, null, (_, _) => actions.SetClickThrough(!actions.ClickThrough));
+        var opacity = new Forms.ToolStripMenuItem(texts.MenuOpacity);
         foreach (var percent in new[] { 40, 60, 80, 90, 100 })
         {
-            opacity.DropDownItems.Add(new Forms.ToolStripMenuItem($"{percent} %", null, (_, _) => actions.SetOpacity(percent / 100.0)) { Tag = percent });
+            opacity.DropDownItems.Add(new Forms.ToolStripMenuItem(texts.Percent(percent), null, (_, _) => actions.SetOpacity(percent / 100.0)) { Tag = percent });
         }
 
-        var account = new Forms.ToolStripMenuItem("Konto");
-        var autostart = new Forms.ToolStripMenuItem("Autostart mit Windows", null, (_, _) => actions.SetAutostart(!actions.AutostartEnabled));
-        var fallback = new Forms.ToolStripMenuItem("Abfrage bei api.anthropic.com (alle 5 Min.)", null, (_, _) => actions.SetFallback(!actions.FallbackEnabled))
+        var account = new Forms.ToolStripMenuItem(texts.MenuAccount);
+        // Named in both languages, so it can be found from the wrong one.
+        var language = new Forms.ToolStripMenuItem("Sprache / Language");
+        foreach (var (text, code) in new[] { (texts.MenuAutomaticLanguage, Texts.Automatic), ("Deutsch", Texts.GermanCode), ("English", Texts.EnglishCode) })
         {
-            ToolTipText = "Holt die Auslastung mit dem Token von Claude Code, solange keine Statusline-Daten kommen. Inoffizieller Endpunkt; das Token wird nie gespeichert.",
+            language.DropDownItems.Add(new Forms.ToolStripMenuItem(text, null, (_, _) => actions.SetLanguage(code)) { Tag = code });
+        }
+
+        var autostart = new Forms.ToolStripMenuItem(texts.MenuAutostart, null, (_, _) => actions.SetAutostart(!actions.AutostartEnabled));
+        var fallback = new Forms.ToolStripMenuItem(texts.MenuFallback, null, (_, _) => actions.SetFallback(!actions.FallbackEnabled))
+        {
+            ToolTipText = texts.MenuFallbackHint,
         };
-        var tokens = new Forms.ToolStripMenuItem("Token-Zähler (7 Tage, Monat)", null, (_, _) => actions.SetTokenCounter(!actions.TokenCounterEnabled))
+        var tokens = new Forms.ToolStripMenuItem(texts.MenuTokens, null, (_, _) => actions.SetTokenCounter(!actions.TokenCounterEnabled))
         {
-            ToolTipText = "Zählt die Output-Tokens aus den lokalen Claude-Code-Logs dieses Rechners, über alle Konten. Details beim Zeigen auf die Zeile.",
+            ToolTipText = texts.MenuTokensHint,
         };
-        var lines = new Forms.ToolStripMenuItem("Zeilen-Zähler (Code, 7 Tage, Monat)", null, (_, _) => actions.SetLineCounter(!actions.LineCounterEnabled))
+        var lines = new Forms.ToolStripMenuItem(texts.MenuLines, null, (_, _) => actions.SetLineCounter(!actions.LineCounterEnabled))
         {
-            ToolTipText = "Zählt die von Claude Code ausgeführten Dateiänderungen aus den lokalen Logs: hinzugefügte und entfernte Zeilen. Abgelehnte Änderungen und Änderungen per Shell-Befehl zählen nicht.",
+            ToolTipText = texts.MenuLinesHint,
         };
-        var activity = new Forms.ToolStripMenuItem("Aktivität (Sitzungen, Subagents)", null, (_, _) => actions.SetActivity(!actions.ActivityEnabled))
+        var activity = new Forms.ToolStripMenuItem(texts.MenuActivity, null, (_, _) => actions.SetActivity(!actions.ActivityEnabled))
         {
-            ToolTipText = "Zeigt, wie viele Claude-Code-Sitzungen und Subagents auf diesem Rechner gerade arbeiten, mit Diagramm der letzten 3 Stunden.",
+            ToolTipText = texts.MenuActivityHint,
         };
         menu.Items.AddRange([
             toggle,
             clickThrough,
             opacity,
             account,
+            language,
             new Forms.ToolStripSeparator(),
             autostart,
             fallback,
@@ -82,9 +94,9 @@ internal sealed class TrayIcon : IDisposable
             lines,
             activity,
             new Forms.ToolStripSeparator(),
-            new Forms.ToolStripMenuItem("Einstellungen öffnen", null, (_, _) => actions.OpenSettings()),
+            new Forms.ToolStripMenuItem(texts.MenuSettings, null, (_, _) => actions.OpenSettings()),
             AboutMenu(),
-            new Forms.ToolStripMenuItem("Beenden", null, (_, _) => actions.Exit()),
+            new Forms.ToolStripMenuItem(texts.MenuExit, null, (_, _) => actions.Exit()),
         ]);
         menu.Opening += (_, _) =>
         {
@@ -95,6 +107,11 @@ internal sealed class TrayIcon : IDisposable
             tokens.Checked = actions.TokenCounterEnabled;
             lines.Checked = actions.LineCounterEnabled;
             activity.Checked = actions.ActivityEnabled;
+            foreach (Forms.ToolStripMenuItem item in language.DropDownItems)
+            {
+                item.Checked = (string)item.Tag! == actions.Language;
+            }
+
             foreach (Forms.ToolStripMenuItem item in opacity.DropDownItems)
             {
                 item.Checked = Math.Abs((int)item.Tag! - actions.Opacity * 100) < 0.5;
@@ -126,7 +143,7 @@ internal sealed class TrayIcon : IDisposable
             item.Dispose();
         }
 
-        account.DropDownItems.Add(ViewItem("Aktive Session", AccountViews.Active));
+        account.DropDownItems.Add(ViewItem(texts.MenuActiveSession, AccountViews.Active));
         var known = actions.KnownAccounts;
         if (known.Count == 0)
         {
@@ -140,36 +157,26 @@ internal sealed class TrayIcon : IDisposable
         }
 
         account.DropDownItems.Add(new Forms.ToolStripSeparator());
-        account.DropDownItems.Add(ViewItem("Alle anzeigen", AccountViews.All));
+        account.DropDownItems.Add(ViewItem(texts.MenuAllAccounts, AccountViews.All));
     }
 
     private Forms.ToolStripMenuItem ViewItem(string text, string view) =>
         new(text, null, (_, _) => actions.SetAccountView(view)) { Checked = actions.AccountView == view };
 
     /// <summary>Version, author and links; each link opens the default browser.</summary>
-    private static Forms.ToolStripMenuItem AboutMenu()
+    private Forms.ToolStripMenuItem AboutMenu()
     {
         var version = typeof(TrayIcon).Assembly.GetName().Version ?? new Version(0, 0, 0);
-        var about = new Forms.ToolStripMenuItem("Über");
+        var about = new Forms.ToolStripMenuItem(texts.MenuAbout);
         about.DropDownItems.Add(new Forms.ToolStripMenuItem($"Claude Usage Overlay {version.Major}.{version.Minor}.{version.Build}") { Enabled = false });
         about.DropDownItems.Add(new Forms.ToolStripSeparator());
-        foreach (var (text, url) in AboutLinks)
+        foreach (var (text, url) in texts.AboutLinks)
         {
             about.DropDownItems.Add(new Forms.ToolStripMenuItem(text, null, (_, _) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })));
         }
 
         return about;
     }
-
-    private static readonly (string Text, string Url)[] AboutLinks =
-    [
-        ("Von Holger Kreißl", "https://bilanzdeszufalls.de/autor.html"),
-        ("Buch: Die Bilanz des Zufalls", "https://bilanzdeszufalls.de/"),
-        ("LinkedIn", "https://www.linkedin.com/in/kreissl/"),
-        ("X (Twitter)", "https://x.com/dixus"),
-        ("Instagram", "https://www.instagram.com/_dixus"),
-        ("Quellcode auf GitHub", "https://github.com/dixus/claude-usage-overlay"),
-    ];
 
     /// <summary>Balloon notification from the tray icon.</summary>
     public void Notify(string text) => icon.ShowBalloonTip(5000, "Claude Usage Overlay", text, Forms.ToolTipIcon.Info);

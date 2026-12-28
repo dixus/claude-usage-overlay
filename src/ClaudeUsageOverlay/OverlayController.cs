@@ -45,6 +45,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     private readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer debounce = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private OverlayConfig config = new();
+    private Texts texts = Texts.English;
     private OverlayWindow window = null!;
     private TrayIcon tray = null!;
     private FallbackPoller fallback = null!;
@@ -67,6 +68,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     public bool LineCounterEnabled => config.LineCounterEnabled;
     public bool ActivityEnabled => config.ActivityEnabled;
     public double Opacity => config.Opacity;
+    public string Language => config.Language;
     public IReadOnlyList<(string Id, string Label)> KnownAccounts => AccountViews.Known(config, accounts);
     public string AccountView => config.AccountView;
 
@@ -74,6 +76,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
     {
         Directory.CreateDirectory(paths.DataDirectory);
         config = OverlayConfig.Load(paths.ConfigFile);
+        texts = Texts.For(config);
         var firstStart = !File.Exists(paths.ConfigFile);
         if (firstStart)
         {
@@ -84,7 +87,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         window.Moved += SavePosition;
         window.MenuRequested += () => tray.ShowMenuAtCursor();
         window.CycleRequested += () => SetAccountView(AccountViews.Next(config.AccountView, KnownAccounts));
-        tray = new TrayIcon(this);
+        tray = new TrayIcon(this, texts);
         fallback = new FallbackPoller(cache, paths, log, TimeProvider.System, FallbackPoller.DefaultHandler());
         tokenCounter = new TokenCounter(paths, log, TimeProvider.System, TimeZoneInfo.Local);
         activityTracker = new ActivityTracker(paths, log, TimeProvider.System, ActivityTracker.ProcessStart);
@@ -148,7 +151,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         if (firstStart && config.FallbackEnabled)
         {
             // The default source talks to the network with the user's token; say so once, up front.
-            tray.Notify("Holt die Auslastung alle 5 Minuten von api.anthropic.com mit dem Token von Claude Code. Abschaltbar im Menü.");
+            tray.Notify(texts.FirstStartNotice);
         }
     }
 
@@ -209,6 +212,13 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         SaveConfig(config with { Opacity = window.Opacity });
     }
 
+    public void SetLanguage(string language)
+    {
+        SaveConfig(config with { Language = language });
+        // After the click has been handled: this replaces the menu the click came from.
+        application.Dispatcher.BeginInvoke(ApplyLanguage);
+    }
+
     public void SetAccountView(string view)
     {
         SaveConfig(config with { AccountView = view });
@@ -250,14 +260,29 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         tray?.Dispose();
     }
 
+    /// <summary>The tray menu is built once per language; everything else takes the texts on the next redraw.</summary>
+    private void ApplyLanguage()
+    {
+        var updated = Texts.For(config);
+        if (updated == texts)
+        {
+            return;
+        }
+
+        texts = updated;
+        tray.Dispose();
+        tray = new TrayIcon(this, texts);
+        Refresh();
+    }
+
     private void Refresh()
     {
         var blocks = AccountViews.Resolve(config, snapshot, accounts);
-        var states = DisplayModel.BuildBlocks(blocks, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local, s => trends.TryGetValue(TrendKey(s), out var trend) ? trend.ExhaustsAt() : null);
-        var tokens = config.TokenCounterEnabled ? TokenDisplay.Build(tokenCounter.History, DateOnly.FromDateTime(DateTime.Now)) : null;
-        var lines = config.LineCounterEnabled ? LineDisplay.Build(tokenCounter.History, DateOnly.FromDateTime(DateTime.Now)) : null;
-        var activity = config.ActivityEnabled ? ActivityDisplay.Build(activityTracker.State, TimeProvider.System.GetUtcNow(), TimeZoneInfo.Local) : null;
-        window.Render(states, tokens, lines, activity);
+        var states = DisplayModel.BuildBlocks(blocks, TimeProvider.System.GetUtcNow(), config, TimeZoneInfo.Local, texts, s => trends.TryGetValue(TrendKey(s), out var trend) ? trend.ExhaustsAt() : null);
+        var tokens = config.TokenCounterEnabled ? TokenDisplay.Build(tokenCounter.History, DateOnly.FromDateTime(DateTime.Now), texts) : null;
+        var lines = config.LineCounterEnabled ? LineDisplay.Build(tokenCounter.History, DateOnly.FromDateTime(DateTime.Now), texts) : null;
+        var activity = config.ActivityEnabled ? ActivityDisplay.Build(activityTracker.State, TimeProvider.System.GetUtcNow(), TimeZoneInfo.Local, texts) : null;
+        window.Render(states, tokens, lines, activity, texts);
         tray.Tooltip = DisplayModel.Tooltip(states[0]);
     }
 
@@ -293,6 +318,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
         window.Opacity = config.Opacity;
         window.ClickThrough = config.ClickThrough;
         RegisterHotkey();
+        ApplyLanguage();
     }
 
     private void SaveConfig(OverlayConfig updated)
@@ -366,7 +392,7 @@ internal sealed class OverlayController(Application application, AppPaths paths)
             EnsureOnScreen();
         }
 
-        tray.Notify($"Läuft bereits und ist eingeblendet. Rechtsklick auf das Fenster öffnet das Menü, {config.Hotkey} blendet es aus und ein.");
+        tray.Notify(texts.AlreadyRunning(config.Hotkey));
         log.Write(ActivityLog.Source.Overlay, "show-requested");
     }
 

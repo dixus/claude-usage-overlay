@@ -27,6 +27,9 @@ public sealed record OverlayConfig
     /// <summary>Window opacity, 0.4–1.0.</summary>
     public double Opacity { get; set; } = 0.9;
 
+    /// <summary><see cref="Texts.Automatic"/> (follow Windows), "de" or "en".</summary>
+    public string Language { get; set; } = Texts.Automatic;
+
     public bool ClickThrough { get; set; }
 
     public string Hotkey { get; set; } = "Ctrl+Alt+U";
@@ -81,6 +84,7 @@ public sealed record OverlayConfig
         && WarningThreshold.Equals(other.WarningThreshold)
         && CriticalThreshold.Equals(other.CriticalThreshold)
         && Opacity.Equals(other.Opacity)
+        && Language == other.Language
         && ClickThrough == other.ClickThrough
         && Hotkey == other.Hotkey
         && Visible == other.Visible
@@ -107,6 +111,7 @@ public sealed record OverlayConfig
             WarningThreshold = Math.Min(warning, critical),
             CriticalThreshold = Math.Max(warning, critical),
             Opacity = double.IsFinite(Opacity) ? Math.Clamp(Opacity, MinimumOpacity, 1) : defaults.Opacity,
+            Language = Language is Texts.GermanCode or Texts.EnglishCode ? Language : defaults.Language,
             StaleAfterMinutes = StaleAfterMinutes > 0 ? StaleAfterMinutes : defaults.StaleAfterMinutes,
             Hotkey = string.IsNullOrWhiteSpace(Hotkey) ? defaults.Hotkey : Hotkey,
             AccountView = AccountViews.IsValid(AccountView) ? AccountView : defaults.AccountView,

@@ -11,15 +11,8 @@ namespace ClaudeUsageOverlay;
 /// </summary>
 internal static partial class Program
 {
-    private const string Usage = """
-        Claude Usage Overlay
-
-          claude-usage-overlay.exe                         Overlay starten
-          claude-usage-overlay.exe --install-statusline    In Claude Code als Statusline eintragen
-          claude-usage-overlay.exe --uninstall-statusline  Eintrag entfernen, vorherigen Zustand herstellen
-          claude-usage-overlay.exe --statusline [--wrap "<Kommando>"]
-                                                           Wird von Claude Code aufgerufen (JSON auf stdin)
-        """;
+    /// <summary>Reads the config; only for paths that print a translated text.</summary>
+    private static Texts ConfiguredTexts() => Texts.For(OverlayConfig.Load(AppPaths.FromEnvironment().ConfigFile));
 
     [STAThread]
     private static int Main(string[] args)
@@ -38,7 +31,7 @@ internal static partial class Program
             case "--help" or "-h" or "/?":
                 return WithConsole(() =>
                 {
-                    Console.WriteLine(Usage);
+                    Console.WriteLine(ConfiguredTexts().Usage);
                     return 0;
                 });
             case null:
@@ -46,8 +39,8 @@ internal static partial class Program
             default:
                 return WithConsole(() =>
                 {
-                    Console.Error.WriteLine($"Unbekanntes Argument: {args[0]}");
-                    Console.WriteLine(Usage);
+                    Console.Error.WriteLine(ConfiguredTexts().UnknownArgument(args[0]));
+                    Console.WriteLine(ConfiguredTexts().Usage);
                     return 2;
                 });
         }
@@ -63,7 +56,7 @@ internal static partial class Program
             using var input = new StreamReader(Console.OpenStandardInput(), utf8);
             using var output = new StreamWriter(Console.OpenStandardOutput(), utf8);
             var paths = AppPaths.FromEnvironment();
-            var mode = new StatuslineMode(new CacheStore(paths.CacheFile), new ShellRunner(TimeSpan.FromSeconds(10)), TimeProvider.System, paths.ClaudeStateFile);
+            var mode = new StatuslineMode(new CacheStore(paths.CacheFile), new ShellRunner(TimeSpan.FromSeconds(10)), TimeProvider.System, paths.ClaudeStateFile, ConfiguredTexts);
             return mode.Run(input, output, wrapCommand);
         }
         catch (Exception)
@@ -78,15 +71,16 @@ internal static partial class Program
         var executable = Environment.ProcessPath ?? throw new InvalidOperationException("Exe path unknown.");
         var paths = AppPaths.FromEnvironment();
         var outcome = new StatuslineInstaller(paths).Install(executable);
+        var texts = ConfiguredTexts();
         Console.WriteLine(outcome switch
         {
-            InstallOutcome.Installed => $"Statusline eingetragen in {paths.ClaudeSettingsFile}.",
-            InstallOutcome.InstalledWrapped => $"Statusline eingetragen in {paths.ClaudeSettingsFile}; die bisherige Statusline läuft über --wrap weiter.",
-            InstallOutcome.AlreadyInstalled => "Statusline ist bereits eingetragen.",
-            InstallOutcome.InvalidSettings => $"{paths.ClaudeSettingsFile} ist kein gültiges JSON. Nichts geändert.",
+            InstallOutcome.Installed => texts.Installed(paths.ClaudeSettingsFile),
+            InstallOutcome.InstalledWrapped => texts.InstalledWrapped(paths.ClaudeSettingsFile),
+            InstallOutcome.AlreadyInstalled => texts.AlreadyInstalled,
+            InstallOutcome.InvalidSettings => texts.InvalidSettings(paths.ClaudeSettingsFile),
             _ => outcome.ToString(),
         });
-        Console.WriteLine($"Sicherung: {paths.SettingsBackupFile}. Neue Claude-Code-Sessions übernehmen die Änderung.");
+        Console.WriteLine(texts.BackupNote(paths.SettingsBackupFile));
         return outcome == InstallOutcome.InvalidSettings ? 1 : 0;
     }
 
@@ -94,12 +88,13 @@ internal static partial class Program
     {
         var paths = AppPaths.FromEnvironment();
         var outcome = new StatuslineInstaller(paths).Uninstall();
+        var texts = ConfiguredTexts();
         Console.WriteLine(outcome switch
         {
-            UninstallOutcome.RestoredExactly => $"{paths.ClaudeSettingsFile} ist wiederhergestellt (bytegleich zum Stand vor der Einrichtung).",
-            UninstallOutcome.RestoredStatusLineOnly => $"settings.json wurde seit der Einrichtung geändert: nur die Statusline wurde zurückgesetzt, alle anderen Änderungen bleiben.",
-            UninstallOutcome.NotInstalled => "Statusline war nicht über dieses Programm eingetragen.",
-            UninstallOutcome.LeftUntouched => "Die Statusline in settings.json gehört nicht mehr zu diesem Programm; nichts geändert.",
+            UninstallOutcome.RestoredExactly => texts.RestoredExactly(paths.ClaudeSettingsFile),
+            UninstallOutcome.RestoredStatusLineOnly => texts.RestoredStatusLineOnly,
+            UninstallOutcome.NotInstalled => texts.NotInstalled,
+            UninstallOutcome.LeftUntouched => texts.LeftUntouched,
             _ => outcome.ToString(),
         });
         return 0;
@@ -119,7 +114,7 @@ internal static partial class Program
         }
         catch (Exception exception)
         {
-            Console.Error.WriteLine($"Fehler: {exception.Message}");
+            Console.Error.WriteLine(ConfiguredTexts().Error(exception.Message));
             return 1;
         }
     }

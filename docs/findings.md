@@ -110,6 +110,10 @@ Geprüft am 28.12.2026 mit Claude Code 2.1.353 an der Endpoint-Antwort, die Clau
 - Das Wochenlimit für ein einzelnes Modell steht nur in `limits[]`: `kind: "weekly_scoped"`, `scope.model.display_name` („Fable“), `percent`, `percent_precise`, `resets_at`. Die Felder `seven_day_opus` und `seven_day_sonnet` sind `null`. Es kann enger sein als das allgemeine Limit (hier 94,9 % gegen 87,4 %).
 - Die aufgezeichneten Statusline-Payloads enthalten kein Limit je Modell.
 
+## 13. Anzeigesprache von Windows
+
+Geprüft am 28.12.2026. Das Programm wird mit `InvariantGlobalization` gebaut, deshalb ist `CultureInfo.CurrentUICulture` immer die neutrale Kultur. Die Anzeigesprache liefert `GetUserDefaultUILanguage` (kernel32); die unteren 10 Bit sind die Sprache ohne Region, `0x07` ist Deutsch.
+
 ## Ergebnis
 
 Beide Quellen liefern Werte für dieses Konto. Die Arbeit geht über Phase 0 hinaus. Die Spec ist in `docs/spec.md` an die Befunde angepasst.

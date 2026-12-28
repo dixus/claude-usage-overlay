@@ -93,9 +93,11 @@ Fenster:
 
 Prognose (ergänzt 19.12.2026): Aus den Messpunkten der letzten 30 Minuten (mindestens 10 Minuten Abstand, je Konto, nur im Speicher) rechnet das Overlay hoch, wann das 5-Stunden-Fenster bei gleichem Tempo 100 % erreicht. Liegt dieser Zeitpunkt vor dem Reset, wird die Restzeit rot, und ein Tooltip nennt beide Zeiten. Ein neuer Reset-Zeitpunkt, ein Rückgang des Prozentwerts oder ein inaktives Fenster verwerfen die Messpunkte. Für das 7-Tage-Fenster gibt es keine Prognose: Das Tempo einer halben Stunde sagt über Tage nichts.
 
-Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto (siehe „Konten“), Autostart mit Windows, Fallback an/aus, Einstellungen öffnen, Beenden; dazu „Über“ mit Version, Autor, Buch, LinkedIn, X, Instagram und Quellcode, deren Einträge den Browser öffnen (das Programm selbst spricht weiterhin nur mit api.anthropic.com).
+Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto (siehe „Konten“), Sprache, Autostart mit Windows, Fallback an/aus, Einstellungen öffnen, Beenden; dazu „Über“ mit Version, Autor, Buch, LinkedIn, X, Instagram und Quellcode, deren Einträge den Browser öffnen (das Programm selbst spricht weiterhin nur mit api.anthropic.com).
 
 Konfiguration liegt als `config.json` neben der Cache-Datei. Ein Befehl `--install-statusline` trägt das Kommando in `%USERPROFILE%\.claude\settings.json` ein, sichert die Datei vorher und wickelt eine vorhandene Statusline automatisch über `--wrap` ein. `--uninstall-statusline` stellt den vorherigen Zustand wieder her.
+
+Sprache (ergänzt 28.12.2026): Deutsch auf deutschem Windows, sonst Englisch; `language` in `config.json` (`auto`, `de`, `en`) oder das Tray-Untermenü „Sprache / Language“ legt sie fest und wirkt sofort. Alle Texte und Zahlenformate stehen in `Texts.cs` und werden als Parameter durchgereicht. Der Statusline-Modus liest die Konfiguration nur, wenn er einen übersetzten Text ausgibt; Logs und Dateiformate sind sprachunabhängig. Die Beispiele in dieser Spec zeigen die deutsche Fassung.
 
 ## Konten
 

@@ -1,60 +1,79 @@
 # Claude Usage Overlay
 
-*English summary: a small Windows overlay that always shows how much of your Claude subscription is used (5-hour and 7-day window, percent and time to reset), switchable between accounts, with an optional token counter. German interface. Download the latest version from [Releases](https://github.com/dixus/claude-usage-overlay/releases/latest); the story behind it is on [ledgerofchance.com/behind-the-scenes.html](https://ledgerofchance.com/behind-the-scenes.html).*
+*[Deutsche Fassung](README.de.md)*
 
-Kleines Windows-Overlay, das den Verbrauch des Claude-Abos dauerhaft anzeigt: das 5-Stunden-Fenster und das 7-Tage-Fenster, jeweils mit Prozent und Zeit bis zum Reset. Konten ohne 5-Stunden-Limit (Ultra) zeigen nur das 7-Tage-Fenster. Gilt für ein Modell ein eigenes Wochenlimit (zum Beispiel Fable), bekommt es eine weitere Zeile; diesen Wert liefert nur die Abfrage bei api.anthropic.com. Die Werte kommen aus der Statusline von Claude Code; wer mit mehreren Konten arbeitet, schaltet die Anzeige zwischen ihnen um.
+A small, free Windows overlay that always shows how much of your Claude subscription is used: percent and time to reset, at the edge of your screen instead of behind a command.
 
-## Voraussetzungen
+<img src="docs/overlay-en.png" width="242" alt="The overlay on an Ultra plan: 7d 89%, Fable 95%, both reset Tue 11:00; tokens and changed code lines of 7 days and the month; running sessions and subagents with a small chart">
+
+- **Limits:** the 5-hour window, the 7-day window and separate weekly limits per model (Fable, for example), each only if your plan has it.
+- **Forecast:** the countdown turns red if the 5-hour window will run out before it resets at your current pace.
+- **Accounts:** remembers the last state per organisation, for example a company Team plan and a private Ultra plan.
+- **Optional:** output tokens, code lines added and removed by Claude Code, running sessions and subagents with a chart.
+- **Languages:** English and German; follows Windows, switchable in the tray menu.
+
+Download the latest version from [Releases](https://github.com/dixus/claude-usage-overlay/releases/latest). It was built with Claude Code; the story is on [ledgerofchance.com/behind-the-scenes.html](https://ledgerofchance.com/behind-the-scenes.html).
+
+## Before you install
+
+- **It uses Claude Code's sign-in token.** By default the overlay queries Anthropic's usage endpoint every 5 minutes. It reads the token right before the request, never stores or refreshes it, and sends it only to `api.anthropic.com`. You can switch this off; the statusline path needs no token.
+- **The endpoint is undocumented.** Anthropic may change it at any time, and has not explicitly approved using the token outside Claude Code.
+- **The exe is not signed.** Windows SmartScreen warns on the first start ("More info", then "Run anyway"). If you would rather not trust it, build it yourself with `.\scripts\publish.ps1`.
+- There is no server behind it and no telemetry.
+
+This is a private project, not affiliated with Anthropic.
+
+## Requirements
 
 - Windows 10/11 (x64).
-- Claude Code ab 2.1.80 (liefert `rate_limits` in der Statusline) mit Git for Windows, das Claude Code ohnehin braucht.
-- Für das ZIP ist kein .NET nötig, die Laufzeit steckt in der Exe. Nur die kleine Exe braucht die [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
+- Claude Code, signed in with a Claude subscription. The statusline needs version 2.1.80 or later and Git for Windows.
+- The ZIP needs no .NET, the runtime is inside the exe. Only the small exe needs the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ## Installation
 
-1. Eine Variante von [Releases](https://github.com/dixus/claude-usage-overlay/releases/latest) herunterladen oder mit `.\scripts\publish.ps1` selbst nach `artifacts\` bauen:
+1. Download one variant from [Releases](https://github.com/dixus/claude-usage-overlay/releases/latest), or build it into `artifacts\` with `.\scripts\publish.ps1`:
 
-   | Datei | Größe | Für wen |
+   | File | Size | For whom |
    |---|---|---|
-   | `claude-usage-overlay.zip` | 67 MB, entpackt 166 MB | Empfohlen: entpacken und starten, sonst nichts nötig |
-   | `claude-usage-overlay-small.exe` | 0,8 MB | Wer die .NET 10 Desktop Runtime (x64) hat; startet langsamer, was vor allem die Statusline betrifft |
-   | `claude-usage-overlay.exe` | 166 MB | Dieselbe Exe wie im ZIP, ungepackt |
+   | `claude-usage-overlay.zip` | 67 MB, 166 MB unpacked | Recommended: unpack and start, nothing else needed |
+   | `claude-usage-overlay-small.exe` | 0.8 MB | If you have the .NET 10 Desktop Runtime (x64); starts more slowly, which mostly affects the statusline |
+   | `claude-usage-overlay.exe` | 166 MB | The same exe as in the ZIP, not packed |
 
-2. Exe an einen festen Ort legen, zum Beispiel `%LOCALAPPDATA%\Programs\ClaudeUsageOverlay\`, und starten. Wer in Claude Code angemeldet ist, sieht nach wenigen Sekunden die Werte: Das Overlay fragt alle 5 Minuten die Usage-Schnittstelle von Anthropic ab (siehe unten). Im Tray-Menü „Autostart mit Windows“ einschalten.
-3. Optional für Terminal-Nutzer, die Werte nach jeder Antwort sofort und ohne Netzwerkzugriff wollen:
+2. Put the exe somewhere permanent, for example `%LOCALAPPDATA%\Programs\ClaudeUsageOverlay\`, and start it. If you are signed in to Claude Code, the values appear within seconds. Switch on "Start with Windows" in the tray menu if you like.
+3. Optional, for terminal users who want the values right after every answer and without network access:
 
    ```powershell
    claude-usage-overlay.exe --install-statusline
    ```
 
-   Das trägt das Kommando in `%USERPROFILE%\.claude\settings.json` ein und sichert die Datei vorher nach `%LOCALAPPDATA%\ClaudeUsageOverlay\settings.backup.json`. Eine bereits vorhandene Statusline läuft über `--wrap` unverändert weiter; nach einem Umzug der Exe die Statusline neu eintragen. Wirkt ab der nächsten Session; die erste Payload jeder Session enthält noch keine Werte. Die VS-Code-Erweiterung von Claude Code führt die Statusline nicht aus, dort bleibt es bei der Abfrage.
+   This registers the command in `%USERPROFILE%\.claude\settings.json` and first backs the file up to `%LOCALAPPDATA%\ClaudeUsageOverlay\settings.backup.json`. An existing statusline keeps running unchanged through `--wrap`. Register again after moving the exe. It takes effect with the next session; the first payload of every session carries no values yet. The VS Code extension of Claude Code does not run the statusline, so there the query remains the source.
 
-Beim allerersten Start einer frisch gebauten Exe kann der Virenscanner einige Sekunden brauchen.
+To update, exit the overlay in the tray menu, replace the exe and start it again. Settings and history stay.
 
-## Bedienung
+## Use
 
-- Fenster: ziehen zum Verschieben, Rechtsklick für das Menü, Doppelklick für das nächste Konto.
-- Es läuft nur eine Instanz: Ein weiterer Start der Exe blendet das laufende Overlay ein und meldet sich mit einer Tray-Benachrichtigung.
-- Hotkey `Strg+Alt+U`: Overlay ein- und ausblenden (in `config.json` änderbar).
-- Tray-Menü: Ein-/Ausblenden, Klick-Durchlässigkeit, Deckkraft, Konto, Autostart mit Windows, Abfrage bei api.anthropic.com, Token-Zähler (7 Tage, Monat), Zeilen-Zähler (Code), Aktivität (Sitzungen, Subagents), Einstellungen öffnen, Über (Version, Autor, Buch, Quellcode; öffnet den Browser), Beenden.
-- Balkenfarbe: neutral unter 70 %, gelb ab 70 %, rot ab 90 %. Daten älter als 10 Minuten werden abgedimmt und mit „vor 14 min“ markiert. Ohne Daten steht „Warte auf Claude Code“; ist der Reset-Zeitpunkt überschritten, „zurückgesetzt?“.
-- Prognose: Das Overlay merkt sich das Tempo der letzten halben Stunde. Reicht das 5-Stunden-Fenster bei gleichem Tempo nicht bis zum Reset, wird die Restzeit rot; der Tooltip darauf nennt, wann es aufgebraucht wäre. Die Prognose braucht mindestens zwei Messpunkte im Abstand von 10 Minuten.
+- Window: drag to move, right-click for the menu, double-click for the next account. If it does not react to the mouse, "Click-through" is on; switch it off in the tray menu.
+- Hotkey `Ctrl+Alt+U` shows and hides the overlay (changeable in `config.json`).
+- Only one instance runs. Starting the exe again brings the running overlay back.
+- Bar colour: neutral below 70%, yellow from 70%, red from 90%. Data older than 10 minutes is dimmed and marked "14 min ago". Without data it says "Waiting for Claude Code"; once the reset time has passed, "reset?".
+- Forecast: it uses your pace of the last half hour and needs two samples at least 10 minutes apart. Point at the countdown for the details.
 
-## Konten
+## Accounts
 
-Wer mit mehreren Claude-Organisationen arbeitet, zum Beispiel dem Team-Plan der Firma und einem privaten Ultra-Abo, und die Anmeldung in Claude Code wechselt: Das Overlay merkt sich je Konto den letzten Stand. Im Menü „Konto“ stehen „Aktive Session“ (folgt der laufenden Session), jedes bekannte Konto und „Alle anzeigen“ (untereinander). Die Namen stammen aus dem Plan („Ultra“, „Team“) und lassen sich in `config.json` unter `account_labels` überschreiben.
+If you switch the Claude Code sign-in between organisations, the overlay remembers the last state of each. The "Account" menu offers the active session, every known account and "Show all" (one below the other). Names come from the plan ("Ultra", "Team") and can be changed under `account_labels` in `config.json`.
 
-Das Konto wird aus Claude Codes Zustandsdatei `.claude.json` gelesen (nur das Objekt `oauthAccount`). Die Anmeldung selbst wechselt das Overlay nicht.
+The account is read from Claude Code's state file `.claude.json` (only the object `oauthAccount`). The overlay never switches the sign-in itself.
 
-## Konfiguration
+## Configuration
 
-`%LOCALAPPDATA%\ClaudeUsageOverlay\config.json`, über Tray → „Einstellungen öffnen“ erreichbar. Änderungen wirken sofort, fehlende Werte behalten ihre Standards:
+`%LOCALAPPDATA%\ClaudeUsageOverlay\config.json`, also via tray → "Open settings". Changes apply at once, missing values keep their defaults:
 
 ```json
 {
   "warning_threshold": 70,
   "critical_threshold": 90,
   "opacity": 0.9,
+  "language": "auto",
   "click_through": false,
   "hotkey": "Ctrl+Alt+U",
   "visible": true,
@@ -64,62 +83,65 @@ Das Konto wird aus Claude Codes Zustandsdatei `.claude.json` gelesen (nur das Ob
   "line_counter_enabled": false,
   "activity_enabled": false,
   "account_view": "active",
-  "account_labels": { "<organizationUuid>": "Firma" },
+  "account_labels": { "<organizationUuid>": "Company" },
   "position": null
 }
 ```
 
-`hotkey`: Strg/Ctrl, Alt, Shift/Umschalt oder Win plus Buchstabe, Ziffer oder F1 bis F24. `account_view`: `active`, `all` oder eine Konto-Id (der Teil zwischen `usage.` und `.json` der Kontodatei).
+- `language`: `auto` (German on a German Windows, otherwise English), `en` or `de`.
+- `hotkey`: Ctrl, Alt, Shift or Win plus a letter, a digit or F1 to F24.
+- `account_view`: `active`, `all` or an account id (the part between `usage.` and `.json` of the account file).
 
-## Abfrage bei Anthropic (Standardquelle, inoffiziell)
+## Querying Anthropic (default source, unofficial)
 
-Standardmäßig an, im Tray-Menü abschaltbar; der erste Start weist mit einer Tray-Meldung darauf hin. Das Overlay fragt `https://api.anthropic.com/api/oauth/usage` mit dem Token von Claude Code ab, sobald die Statusline länger als 5 Minuten nichts geliefert hat, also auch zwischen Sessions und im VS-Code-Panel. Ist für das Konto ein Wochenlimit je Modell bekannt, fragt es auch bei laufender Statusline alle 5 Minuten, weil sie diesen Wert nicht enthält. Das Token wird unmittelbar vor dem Aufruf aus `.credentials.json` gelesen, nie gespeichert und nie erneuert. Höchstens ein Aufruf alle 5 Minuten; bei 429 oder 5xx wartet das Overlay bis zu 30 Minuten, bei einer unverständlichen Antwort schaltet es die Abfrage bis zum Neustart ab. Der Endpoint ist von Anthropic nicht dokumentiert, die Nutzung des Tokens außerhalb von Claude Code nicht ausdrücklich freigegeben.
+On by default, can be switched off in the tray menu; a notification says so on the first start. The overlay queries `https://api.anthropic.com/api/oauth/usage` with Claude Code's token whenever the statusline has delivered nothing for 5 minutes, so also between sessions and in the VS Code panel. If a weekly limit per model is known for the account, it queries every 5 minutes even while the statusline runs, because the statusline does not carry that value.
 
-## Token-Zähler
+There is at most one call every 5 minutes. On 429 or 5xx the overlay waits up to 30 minutes; if the answer makes no sense, it stops querying until the next start.
 
-Standardmäßig aus, im Tray-Menü einschaltbar. Eine dritte Zeile zeigt die Output-Tokens der letzten 7 Tage (heute und die 6 Tage davor) und des laufenden Monats. Zeigt die Maus auf die Zeile, erscheinen heute, 7 Tage, dieser und der vorige Monat mit Output, Input und Cache; bei eingeschalteter Klick-Durchlässigkeit geht das nicht.
+## Token counter
 
-- Quelle sind die Logs von Claude Code unter `%USERPROFILE%\.claude\projects`, nur auf diesem Rechner und über alle Konten zusammen. claude.ai und andere Geräte fehlen. Ausgewertet werden nur Zeitpunkt, Modell, Nachrichten-Id und Token-Zahlen, keine Inhalte.
-- Claude Code löscht Logs standardmäßig nach 30 Tagen. Das Overlay speichert deshalb Tagessummen je Modell. Was vor dem ersten Einschalten schon gelöscht war, fehlt; ein betroffener Vormonat trägt ein `*`. Auch wenn der Zähler länger als 30 Tage aus ist, entstehen Lücken.
-- Aus den Token-Zahlen lässt sich die Prozentanzeige nicht nachrechnen.
+Off by default. Shows the output tokens of the last 7 days (today and the 6 days before) and of the current month. Point at the line for today, 7 days, this and the previous month with output, input and cache; this does not work while click-through is on.
 
-## Zeilen-Zähler
+- The source is Claude Code's logs under `%USERPROFILE%\.claude\projects`, on this computer only and across all accounts. claude.ai and other devices are missing. Only time, model, message id and token counts are evaluated.
+- Claude Code deletes logs after 30 days by default, so the overlay keeps daily totals. Whatever was deleted before you first switched the counter on is missing; an affected previous month carries a `*`.
+- The percentages cannot be recalculated from the token counts.
 
-Standardmäßig aus, im Tray-Menü einschaltbar. Eine Zeile zeigt die Codezeilen, die Claude Code in den letzten 7 Tagen und im laufenden Monat hinzugefügt und entfernt hat, etwa `Zeilen 7 T: +5.793 / −2.531 · Dez: +9.102 / −3.400`. Zeigt die Maus auf die Zeile, erscheinen heute, 7 Tage, dieser und der vorige Monat mit hinzugefügten und entfernten Zeilen und der Zahl der Änderungen.
+## Line counter
 
-- Gezählt werden nur ausgeführte Änderungen über die Dateiwerkzeuge von Claude Code (Edit, Write). Abgelehnte Änderungen hinterlassen in den Logs nur eine Fehlermeldung und zählen nicht; Änderungen per Shell-Befehl (sed, Skripte, Generatoren) sind unsichtbar. Dieselbe Lücke hat die Zeilenstatistik von Claude Code selbst.
-- Quelle sind dieselben Logs wie beim Token-Zähler, gelesen im selben Durchgang. Von jeder Patch-Zeile wird nur das Vorzeichen ausgewertet, der Text dahinter nicht gespeichert. Eine neue Datei zählt mit allen Zeilen ihres Inhalts.
-- Beim ersten Start einer Version mit Zeilen-Zähler werden die bereits für Tokens gelesenen Logs einmal nachgelesen, soweit sie noch vorhanden sind.
+Off by default. Shows the code lines Claude Code added and removed in the last 7 days and the current month, for example `Lines 7d: +5,793 / −2,531 · Dec: +9,102 / −3,400`.
 
-## Aktivität
+- Only executed changes through Claude Code's file tools (Edit, Write) count. Rejected changes do not count, and changes made by shell commands are invisible.
+- The source is the same logs. Of each patch line only the sign is evaluated; file contents are never stored.
 
-Standardmäßig aus, im Tray-Menü einschaltbar. Zeigt, wie viele Claude-Code-Sitzungen (blau) und Subagents (orange) auf diesem Rechner gerade arbeiten, alle 5 Sekunden aktualisiert. Das Diagramm darunter zeigt die letzten 3 Stunden; jeder Balken ist die höchste gleichzeitige Zahl innerhalb von 5 Minuten. Lücken heißen, dass das Overlay nicht aufgezeichnet hat.
+## Activity
 
-Zeigt die Maus auf die Zahlen, erscheinen die arbeitenden Projekte; über dem Diagramm die Werte des Balkens. Offene, aber wartende Sitzungen zählen nicht. Gelesen werden nur die kleinen Statusdateien von Claude Code, keine Gespräche. Das Format ist nicht dokumentiert und kann sich mit einem Update ändern.
+Off by default. Shows how many Claude Code sessions (blue) and subagents (orange) are working on this computer, updated every 5 seconds. The chart covers the last 3 hours; each bar is the highest number at one time within 5 minutes. Gaps mean the overlay was not recording.
 
-## Dateien
+Point at the counts for the working projects, or at the chart for the values of a bar. Open but waiting sessions do not count. Only Claude Code's small status files are read, no conversations. Their format is undocumented and may change.
 
-`%LOCALAPPDATA%\ClaudeUsageOverlay\`:
+## Files
 
-| Datei | Inhalt |
+In `%LOCALAPPDATA%\ClaudeUsageOverlay\`:
+
+| File | Content |
 |---|---|
-| `usage.json` | Stand der aktiven Session |
-| `usage.<organizationUuid>.json` | Letzter Stand je Konto |
-| `config.json` | Einstellungen |
-| `tokens-state.json` | Token- und Zeilen-Zähler: Tagessummen und Lesepositionen der Logdateien. Löschen verwirft den Verlauf, der älter als die Logs ist |
-| `activity.json` | Aktivität der letzten 3 Stunden, nur Anzahlen |
-| `overlay.log` | Nur Zeitstempel, Quelle und Status, nie Payloads oder Token |
-| `settings.backup.json`, `statusline-install.json` | Für `--uninstall-statusline` |
+| `usage.json` | State of the active session |
+| `usage.<organizationUuid>.json` | Last state per account |
+| `config.json` | Settings |
+| `tokens-state.json` | Token and line counter: daily totals and read positions. Deleting it discards history older than the logs |
+| `activity.json` | Activity of the last 3 hours, counts only |
+| `overlay.log` | Only timestamp, source and status, never payloads or tokens |
+| `settings.backup.json`, `statusline-install.json` | For `--uninstall-statusline` |
 
-Die Umgebungsvariable `CLAUDE_USAGE_OVERLAY_DIR` verlegt dieses Verzeichnis; `CLAUDE_CONFIG_DIR` wird wie von Claude Code beachtet.
+The environment variable `CLAUDE_USAGE_OVERLAY_DIR` moves this folder; `CLAUDE_CONFIG_DIR` is respected as in Claude Code.
 
-## Deinstallation
+## Uninstall
 
-1. `claude-usage-overlay.exe --uninstall-statusline` stellt `settings.json` wieder her: bytegleich, wenn sie seit der Einrichtung unverändert ist, sonst nur den `statusLine`-Eintrag.
-2. Overlay beenden (Tray → Beenden) und Autostart abschalten; der Eintrag heißt `ClaudeUsageOverlay` unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
-3. Exe und `%LOCALAPPDATA%\ClaudeUsageOverlay` löschen.
+1. `claude-usage-overlay.exe --uninstall-statusline` restores `settings.json`: byte for byte if it has not changed since the setup, otherwise only the `statusLine` entry.
+2. Switch off "Start with Windows" and exit the overlay in the tray menu.
+3. Delete the exe and `%LOCALAPPDATA%\ClaudeUsageOverlay`.
 
-## Entwicklung
+## Development
 
 ```powershell
 dotnet build ClaudeUsageOverlay.sln
@@ -127,4 +149,4 @@ dotnet test ClaudeUsageOverlay.sln
 .\scripts\publish.ps1
 ```
 
-Spezifikation in `docs/spec.md`, geprüfte Befunde zu Claude Code und zum Usage-Endpoint in `docs/findings.md`.
+The specification ([docs/spec.md](docs/spec.md)) and the verified findings about Claude Code and the usage endpoint ([docs/findings.md](docs/findings.md)) are in German.

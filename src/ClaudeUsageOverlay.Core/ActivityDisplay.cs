@@ -3,8 +3,8 @@ namespace ClaudeUsageOverlay.Core;
 /// <summary>One bar of the chart; null numbers mean the overlay was not recording.</summary>
 public sealed record ActivityBar(string TimeRange, int? Sessions, int? Subagents)
 {
-    public string Description => Sessions is null ? $"{TimeRange}: nicht aufgezeichnet"
-        : $"{TimeRange}: {ActivityDisplay.SessionCount(Sessions.Value)}, {ActivityDisplay.SubagentCount(Subagents!.Value)} (Spitze)";
+    public string Describe(Texts texts) => Sessions is null ? $"{TimeRange}: {texts.NotRecorded}"
+        : $"{TimeRange}: {texts.Sessions(Sessions.Value)}, {texts.Subagents(Subagents!.Value)} ({texts.Peak})";
 }
 
 /// <summary>The activity line, its chart and its tooltip, without any UI types.</summary>
@@ -13,7 +13,7 @@ public sealed record ActivityDisplay(string Sessions, string Subagents, string P
     /// <summary>A single agent must not fill the whole height.</summary>
     private const int MinimumScale = 4;
 
-    public static ActivityDisplay Build(ActivityState? state, DateTimeOffset now, TimeZoneInfo timeZone)
+    public static ActivityDisplay Build(ActivityState? state, DateTimeOffset now, TimeZoneInfo timeZone, Texts texts)
     {
         var active = state?.Active ?? [];
         var peaks = (state?.Peaks ?? []).ToDictionary(peak => peak.Start);
@@ -30,28 +30,24 @@ public sealed record ActivityDisplay(string Sessions, string Subagents, string P
         }
 
         return new ActivityDisplay(
-            SessionCount(active.Count(session => session.Busy)),
-            SubagentCount(active.Sum(session => session.Subagents)),
-            $"3 h max {highest}",
+            texts.Sessions(active.Count(session => session.Busy)),
+            texts.Subagents(active.Sum(session => session.Subagents)),
+            texts.ActivityPeak(highest),
             Math.Max(MinimumScale, highest),
             bars,
-            active.Count == 0 ? ["Gerade arbeitet keine Sitzung."] : active.Select(session => Describe(session, now)).ToList());
+            active.Count == 0 ? [texts.NoSessionWorking] : active.Select(session => Describe(session, now, texts)).ToList());
 
         string Clock(DateTimeOffset moment) => $"{TimeZoneInfo.ConvertTime(moment, timeZone):HH\\:mm}";
     }
 
-    internal static string SessionCount(int count) => count == 1 ? "1 Sitzung" : $"{count} Sitzungen";
-
-    internal static string SubagentCount(int count) => count == 1 ? "1 Subagent" : $"{count} Subagents";
-
-    private static string Describe(ActiveSession session, DateTimeOffset now)
+    private static string Describe(ActiveSession session, DateTimeOffset now, Texts texts)
     {
         var text = session.Project;
         if (session.Since is { } since)
         {
-            text += $" · seit {TimeFormat.Remaining(now - since)}";
+            text += $" · {texts.WorkingFor(TimeFormat.Remaining(now - since))}";
         }
 
-        return session.Subagents > 0 ? $"{text} · {SubagentCount(session.Subagents)}" : text;
+        return session.Subagents > 0 ? $"{text} · {texts.Subagents(session.Subagents)}" : text;
     }
 }

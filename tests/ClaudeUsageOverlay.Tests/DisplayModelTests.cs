@@ -13,7 +13,7 @@ public class DisplayModelTests
     [Fact]
     public void NoSnapshot_ShowsWaitingMessageAndNoBars()
     {
-        var state = DisplayModel.Build(null, Now, new OverlayConfig(), Berlin);
+        var state = DisplayModel.Build(null, Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.False(state.HasData);
         Assert.Equal("Warte auf Claude Code", state.Message);
@@ -25,7 +25,7 @@ public class DisplayModelTests
     public void Forecast_BeforeReset_MarksTheCountdownAndExplains()
     {
         var state = DisplayModel.Build(
-            Snapshot(new UsageWindow(72, Now.AddMinutes(117)), null), Now, new OverlayConfig(), Berlin,
+            Snapshot(new UsageWindow(72, Now.AddMinutes(117)), null), Now, new OverlayConfig(), Berlin, Texts.German,
             fiveHourExhaustsAt: Now.AddMinutes(80));
 
         Assert.True(state.FiveHour!.RunsOut);
@@ -37,7 +37,7 @@ public class DisplayModelTests
     public void Forecast_AfterReset_OnlyExplains()
     {
         var state = DisplayModel.Build(
-            Snapshot(new UsageWindow(42, Now.AddMinutes(155)), null), Now, new OverlayConfig(), Berlin,
+            Snapshot(new UsageWindow(42, Now.AddMinutes(155)), null), Now, new OverlayConfig(), Berlin, Texts.German,
             fiveHourExhaustsAt: Now.AddMinutes(200));
 
         Assert.False(state.FiveHour!.RunsOut);
@@ -50,7 +50,7 @@ public class DisplayModelTests
         var snapshot = Snapshot(new UsageWindow(72, Now.AddMinutes(117)), null);
         var blocks = new[] { new AccountBlock("A", snapshot), new AccountBlock("B", null) };
 
-        var states = DisplayModel.BuildBlocks(blocks, Now, new OverlayConfig(), Berlin, s => ReferenceEquals(s, snapshot) ? Now.AddMinutes(30) : null);
+        var states = DisplayModel.BuildBlocks(blocks, Now, new OverlayConfig(), Berlin, Texts.German, s => ReferenceEquals(s, snapshot) ? Now.AddMinutes(30) : null);
 
         Assert.True(states[0].FiveHour!.RunsOut);
         Assert.False(states[1].HasData);
@@ -61,7 +61,7 @@ public class DisplayModelTests
     {
         var state = DisplayModel.Build(
             Snapshot(new UsageWindow(42, Now.AddMinutes(155)), new UsageWindow(14, new DateTimeOffset(2026, 12, 23, 7, 30, 0, TimeSpan.Zero))),
-            Now, new OverlayConfig(), Berlin);
+            Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.Equal(new WindowRow("5h", 42, "42 %", "2h 35m", BarLevel.Normal), state.FiveHour);
         Assert.Equal(new WindowRow("7d", 14, "14 %", "Mi 08:30", BarLevel.Normal), state.SevenDay);
@@ -92,7 +92,7 @@ public class DisplayModelTests
     [Fact]
     public void DataOlderThanTenMinutes_IsStaleWithAge()
     {
-        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null, Now.AddMinutes(-14)), Now, new OverlayConfig(), Berlin);
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null, Now.AddMinutes(-14)), Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.True(state.Stale);
         Assert.Equal("vor 14 min", state.AgeText);
@@ -101,7 +101,7 @@ public class DisplayModelTests
     [Fact]
     public void DataExactlyTenMinutesOld_IsNotYetStale()
     {
-        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null, Now.AddMinutes(-10)), Now, new OverlayConfig(), Berlin);
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null, Now.AddMinutes(-10)), Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.False(state.Stale);
     }
@@ -109,7 +109,7 @@ public class DisplayModelTests
     [Fact]
     public void PassedReset_HidesOldPercentage()
     {
-        var state = DisplayModel.Build(Snapshot(new UsageWindow(95, Now.AddSeconds(-1)), new UsageWindow(30, Now.AddDays(1))), Now, new OverlayConfig(), Berlin);
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(95, Now.AddSeconds(-1)), new UsageWindow(30, Now.AddDays(1))), Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.Equal(new WindowRow("5h", null, "–", "zurückgesetzt?", BarLevel.Normal), state.FiveHour);
         Assert.Equal(30, state.SevenDay!.Percent);
@@ -118,7 +118,7 @@ public class DisplayModelTests
     [Fact]
     public void MissingFiveHourWindow_HasNoRow()
     {
-        var state = DisplayModel.Build(Snapshot(null, new UsageWindow(30, Now.AddDays(1))), Now, new OverlayConfig(), Berlin);
+        var state = DisplayModel.Build(Snapshot(null, new UsageWindow(30, Now.AddDays(1))), Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.True(state.HasData);
         Assert.Null(state.FiveHour);
@@ -131,7 +131,7 @@ public class DisplayModelTests
     {
         var snapshot = Snapshot(null, new UsageWindow(88, Now.AddDays(1))) with { Scoped = [new ScopedWindow("Fable", 94.9, Now.AddDays(1), Now.AddMinutes(-6))] };
 
-        var state = DisplayModel.Build(snapshot, Now, new OverlayConfig(), Berlin);
+        var state = DisplayModel.Build(snapshot, Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.Equal(["7d", "Fable"], state.Rows.Select(row => row.Label));
         Assert.Equal(new WindowRow("Fable", 94.9, "95 %", "Di 09:25", BarLevel.Critical), state.Rows[1]);
@@ -143,13 +143,13 @@ public class DisplayModelTests
     {
         var snapshot = Snapshot(null, new UsageWindow(88, Now.AddDays(1)), Now) with { Scoped = [new ScopedWindow("Fable", 95, Now.AddDays(1), Now.AddMinutes(-11))] };
 
-        Assert.Equal(["7d"], DisplayModel.Build(snapshot, Now, new OverlayConfig(), Berlin).Rows.Select(row => row.Label));
+        Assert.Equal(["7d"], DisplayModel.Build(snapshot, Now, new OverlayConfig(), Berlin, Texts.German).Rows.Select(row => row.Label));
     }
 
     [Fact]
     public void MissingSevenDayWindow_HasNoBarAndIsNotShownAsZero()
     {
-        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null), Now, new OverlayConfig(), Berlin);
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), null), Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.Equal(new WindowRow("7d", null, "–", "keine Daten", BarLevel.Normal), state.SevenDay);
     }
@@ -157,7 +157,7 @@ public class DisplayModelTests
     [Fact]
     public void InactiveWindow_ShowsPercentWithoutCountdown()
     {
-        var state = DisplayModel.Build(Snapshot(new UsageWindow(0, null), new UsageWindow(100, Now.AddHours(3))), Now, new OverlayConfig(), Berlin);
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(0, null), new UsageWindow(100, Now.AddHours(3))), Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.Equal(new WindowRow("5h", 0, "0 %", "inaktiv", BarLevel.Normal), state.FiveHour);
         Assert.Equal(BarLevel.Critical, state.SevenDay!.Level);
@@ -168,11 +168,11 @@ public class DisplayModelTests
     {
         var snapshot = Snapshot(new UsageWindow(42, Now.AddHours(2)), new UsageWindow(14, Now.AddDays(2)));
 
-        var state = DisplayModel.Build(snapshot, Now, new OverlayConfig(), Berlin, "Ultra");
+        var state = DisplayModel.Build(snapshot, Now, new OverlayConfig(), Berlin, Texts.German, "Ultra");
 
         Assert.Equal("Ultra", state.Title);
         Assert.Equal("Claude Usage (Ultra) · 5h 42 % · 7d 14 %", DisplayModel.Tooltip(state));
-        Assert.Equal("Claude Usage (Team): Warte auf Claude Code", DisplayModel.Tooltip(DisplayModel.Build(null, Now, new OverlayConfig(), Berlin, "Team")));
+        Assert.Equal("Claude Usage (Team): Warte auf Claude Code", DisplayModel.Tooltip(DisplayModel.Build(null, Now, new OverlayConfig(), Berlin, Texts.German, "Team")));
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public class DisplayModelTests
     {
         var snapshot = Snapshot(new UsageWindow(42, Now.AddHours(2)), null);
 
-        var states = DisplayModel.BuildBlocks([new AccountBlock("Team", snapshot), new AccountBlock("Ultra", null)], Now, new OverlayConfig(), Berlin);
+        var states = DisplayModel.BuildBlocks([new AccountBlock("Team", snapshot), new AccountBlock("Ultra", null)], Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.Equal(["Team", "Ultra"], states.Select(state => state.Title));
         Assert.True(states[0].HasData);
@@ -190,7 +190,7 @@ public class DisplayModelTests
     [Fact]
     public void Tooltip_StaysWithinWindowsLimit()
     {
-        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), new UsageWindow(14, Now.AddDays(2))), Now, new OverlayConfig(), Berlin);
+        var state = DisplayModel.Build(Snapshot(new UsageWindow(42, Now.AddHours(2)), new UsageWindow(14, Now.AddDays(2))), Now, new OverlayConfig(), Berlin, Texts.German);
 
         Assert.Equal("Claude Usage · 5h 42 % · 7d 14 %", DisplayModel.Tooltip(state));
         Assert.True(DisplayModel.Tooltip(state).Length <= 63);

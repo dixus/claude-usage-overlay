@@ -29,7 +29,7 @@ dotnet test ClaudeUsageOverlay.sln
 - `--statusline` must always print a status line and exit 0, also on any error; keep it free of WPF/WinForms types so it starts fast.
 - The OAuth token is read right before the request and never stored, logged or written anywhere. Logs carry only timestamp, source and HTTP status.
 - The only network target in the whole program is `https://api.anthropic.com`, and only while the fallback is enabled (on by default, switchable in the tray). Never refresh the OAuth token; never write `.credentials.json`.
-- Code, comments and test names in English; user-facing texts (overlay, tray, README) in German.
+- Code, comments and test names in English; user-facing texts (overlay, tray, console) in German and English, all of them in `Texts.cs`. `README.md` is English, `README.de.md` German; keep both in step.
 
 ## Commits
 

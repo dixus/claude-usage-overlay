@@ -12,16 +12,16 @@ public class TokenDisplayTests
     [InlineData(13_982_152, "14,0 Mio.")]
     [InlineData(999_960_000, "1,00 Mrd.")]
     [InlineData(3_256_764_402, "3,26 Mrd.")]
-    public void Formats_numbers_in_german_short_form(long tokens, string expected) => Assert.Equal(expected, TokenDisplay.Format(tokens));
+    public void Formats_numbers_in_german_short_form(long tokens, string expected) => Assert.Equal(expected, TokenDisplay.Format(tokens, Texts.German));
 
     [Fact]
     public void Says_so_while_the_first_scan_is_running() =>
-        Assert.Equal("Tokens: Logs werden gelesen …", TokenDisplay.Build(null, new DateOnly(2026, 12, 19)).Line);
+        Assert.Equal("Tokens: Logs werden gelesen …", TokenDisplay.Build(null, new DateOnly(2026, 12, 19), Texts.German).Line);
 
     [Fact]
     public void Sums_today_seven_days_and_both_months()
     {
-        var display = TokenDisplay.Build(History(new DateOnly(2026, 12, 19)), new DateOnly(2026, 12, 19));
+        var display = TokenDisplay.Build(History(new DateOnly(2026, 12, 19)), new DateOnly(2026, 12, 19), Texts.German);
 
         Assert.Equal("Tokens 7 T: 3,0 Mio. · Dez: 7,0 Mio.", display.Line);
         Assert.Equal(["Heute", "7 Tage", "Dez", "Nov*"], display.Rows.Select(row => row.Label));
@@ -32,7 +32,7 @@ public class TokenDisplayTests
     [Fact]
     public void The_previous_month_crosses_the_year_and_loses_its_mark_once_fully_recorded()
     {
-        var display = TokenDisplay.Build(History(new DateOnly(2026, 12, 19)), new DateOnly(2027, 1, 2));
+        var display = TokenDisplay.Build(History(new DateOnly(2026, 12, 19)), new DateOnly(2027, 1, 2), Texts.German);
 
         Assert.Equal(["Heute", "7 Tage", "Jan", "Dez"], display.Rows.Select(row => row.Label));
         Assert.Equal("7,0 Mio.", display.Rows[3].Output);
@@ -42,7 +42,7 @@ public class TokenDisplayTests
     [Fact]
     public void Line_display_sums_the_same_periods_with_signed_grouped_numbers()
     {
-        var display = LineDisplay.Build(History(new DateOnly(2026, 12, 19)), new DateOnly(2026, 12, 19));
+        var display = LineDisplay.Build(History(new DateOnly(2026, 12, 19)), new DateOnly(2026, 12, 19), Texts.German);
 
         Assert.Equal("Zeilen 7 T: +1.200 / −45 · Dez: +5.200 / −145", display.Line);
         Assert.Equal(["Heute", "7 Tage", "Dez", "Nov*"], display.Rows.Select(row => row.Label));
@@ -53,7 +53,7 @@ public class TokenDisplayTests
 
     [Fact]
     public void Line_display_says_so_while_the_first_scan_is_running() =>
-        Assert.Equal("Zeilen: Logs werden gelesen …", LineDisplay.Build(null, new DateOnly(2026, 12, 19)).Line);
+        Assert.Equal("Zeilen: Logs werden gelesen …", LineDisplay.Build(null, new DateOnly(2026, 12, 19), Texts.German).Line);
 
     private static TokenHistory History(DateOnly firstScan) => new(
         firstScan,
